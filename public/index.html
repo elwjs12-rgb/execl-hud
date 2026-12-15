@@ -1,29 +1,67 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Excel HUD 관리자</title><link rel="stylesheet" href="/base.css"></head><body><main class="app">
-<header class="topbar"><div class="brand"><div class="brand-mark">E</div><div><h1>EXCEL HUD <span class="pill">CONTROL</span></h1><p>방송 순위와 후원 알림을 한곳에서 관리</p></div></div><div class="status"><i class="dot" id="connDot"></i><span id="connText">연결 확인 중</span></div></header>
-<nav class="tabs"><a class="active" href="/">관리자</a><a href="/rank.html" target="_blank">순위표 화면</a><a href="/alert.html" target="_blank">알림 화면</a><a href="/remote.html" target="_blank">리모컨</a></nav>
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Excel HUD 관리자</title><link rel="stylesheet" href="/base.css"></head>
+<body><main class="app">
+<header class="topbar"><div class="brand"><div class="brand-mark">E</div><div><h1>EXCEL HUD <span class="pill">ADMIN</span></h1><p>스트리머 · 순위 · 시그 관리</p></div></div><div class="status"><i class="dot" id="connDot"></i><span id="connText">연결 확인 중</span></div></header>
+<nav class="tabs"><a class="active" href="/">관리자</a><a href="/rank.html" target="_blank">순위표</a><a href="/alert.html" target="_blank">알림 화면</a><a href="/remote.html" target="_blank">리모컨</a></nav>
 <section class="grid">
-<div class="panel"><div class="panel-head"><h2>스트리머 관리</h2><span class="pill" id="bjCount">0명</span></div>
-<form id="bjForm" class="stack"><input type="hidden" id="bjId"><div class="field-grid"><label>스트리머 이름<input id="bjName" maxlength="30" placeholder="예: 부장 도리" required></label><label>직급 / 팀<input id="bjTeam" maxlength="30" placeholder="예: 부장"></label><label>점수<input id="bjAmount" type="number" min="0" step="1" value="0"></label><label>표시 이름<input id="bjGrade" maxlength="20" placeholder="선택 사항"></label></div><div class="actions"><button type="submit" id="bjSubmit">스트리머 추가</button><button type="button" class="secondary" id="bjReset">입력 초기화</button></div></form>
-<div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>이름</th><th>팀</th><th style="text-align:right">점수</th><th>관리</th></tr></thead><tbody id="bjRows"><tr><td colspan="4" class="empty">불러오는 중...</td></tr></tbody></table></div></div>
-<div class="panel"><h2>점수 / 순위 설정</h2><div class="stack"><label>순위표 제목<input id="title" value="실시간 순위표"></label><div class="field-grid"><label>표시 인원<input id="maxRows" type="number" min="1" max="100" value="15"></label><label>점수 단위<input id="unit" value="점" maxlength="8"></label><label>정렬 방식<select id="sortMode"><option value="amount">점수 높은 순 자동 정렬</option><option value="manual">수동 순서</option></select></label><label>강조 색상<input id="accent" type="color" value="#f5bd55"></label></div><button id="saveSettings">설정 저장</button><p class="hint">수동 순서는 아래 스트리머 목록의 위/아래 버튼으로 조정합니다. 자동 정렬은 점수가 바뀔 때마다 순위가 다시 계산됩니다.</p></div></div>
-<div class="panel"><h2>후원 알림 디자인</h2><div class="stack"><label>알림 상단 문구<input id="alertBrand" maxlength="30" value="SPECIAL DONATION"></label><label>감사 문구<input id="alertText" maxlength="60" value="후원자님 후원 감사합니다!"></label><label>알림 이미지 업로드<input id="alertImage" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label><img id="alertImagePreview" class="preview-img" hidden><div class="field-grid"><label>강조 색상<input id="alertColor" type="color" value="#ffd35f"></label><label>알림 표시 시간(초)<input id="duration" type="number" min="2" max="30" value="7"></label></div><button id="saveAlert">알림 디자인 저장</button></div></div>
-<div class="panel"><h2>테스트 후원 보내기</h2><form id="testForm" class="stack"><div class="field-grid"><label>후원자 이름<input id="testName" placeholder="테스트 후원자"></label><label>후원 점수<input id="testAmount" type="number" min="1" value="170000"></label></div><label>메시지<input id="testMessage" maxlength="180" placeholder="응원 메시지를 입력하세요"></label><label>점수를 추가할 스트리머<select id="testBj"><option value="">순위 점수에 반영 안 함</option></select></label><div class="actions"><button type="submit">테스트 알림 실행</button><button type="button" class="secondary" id="replay">마지막 알림 다시 재생</button><button type="button" class="danger" id="stopAlert">알림 중지</button></div></form></div>
-</section><p class="hint" style="margin-top:18px">관리자 주소는 외부에 공유하지 마세요. HUD_KEY를 설정한 경우 이 브라우저 탭에서 인증 코드를 입력해야 합니다.</p></main><script src="/common.js"></script><script>
-const H=window.HUD;let state={settings:{},bjs:[]},alertImageUrl="";
+<div class="panel">
+ <div class="panel-head"><h2>스트리머 관리</h2><span class="pill" id="bjCount">0명</span></div>
+ <form id="bjForm" class="stack"><input type="hidden" id="bjId">
+  <div class="field-grid"><label>스트리머 이름<input id="bjName" maxlength="30" placeholder="예: 부장 도리" required></label><label>현재 점수<input id="bjAmount" type="number" min="0" step="1" value="0" required></label></div>
+  <div class="actions"><button type="submit" id="bjSubmit">스트리머 추가</button><button type="button" class="secondary" id="bjReset">초기화</button></div>
+ </form>
+ <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>스트리머</th><th style="text-align:right">점수</th><th>관리</th></tr></thead><tbody id="bjRows"><tr><td colspan="3" class="empty">불러오는 중...</td></tr></tbody></table></div>
+</div>
+<div class="panel">
+ <div class="panel-head"><h2>점수 / 순위 조정</h2></div>
+ <div class="stack">
+  <label>순위표 제목<input id="title" value="실시간 순위표"></label>
+  <div class="field-grid"><label>표시 인원<input id="maxRows" type="number" min="1" max="100" value="15"></label><label>점수 단위<input id="unit" value="점" maxlength="8"></label></div>
+  <label>정렬 방식<select id="sortMode"><option value="amount">점수 높은 순 자동 정렬</option><option value="manual">수동 순서</option></select></label>
+  <button id="saveSettings">순위표 설정 저장</button>
+  <p class="hint">자동 정렬은 점수순으로 표시됩니다. 수동 순서를 선택하면 스트리머 목록의 ↑ ↓ 버튼으로 순위를 조정할 수 있습니다.</p>
+ </div>
+</div>
+<div class="panel full">
+ <div class="panel-head"><h2>시그 관리</h2><span class="pill" id="sigCount">0개</span></div>
+ <form id="sigForm" class="stack">
+  <div class="field-grid"><label>시그명<input id="sigName" maxlength="24" placeholder="예: NO BATIDAO" required></label><label>시그 가격 / 점수<input id="sigPrice" type="number" min="1" step="1" placeholder="예: 170000" required></label></div>
+  <label>시그 이미지 (GIF / PNG / JPG / WEBP)<input id="sigFile" type="file" accept="image/gif,image/png,image/jpeg,image/webp" required></label>
+  <img id="sigPreview" class="preview-img" hidden alt="시그 미리보기">
+  <button type="submit" id="sigSubmit">시그 추가</button>
+ </form>
+ <div id="sigList" class="sig-grid"><p class="empty">등록된 시그가 없습니다.</p></div>
+</div>
+</section>
+<p class="hint" style="margin-top:18px">관리자 주소와 인증 코드는 외부에 공유하지 마세요.</p>
+</main><script src="/common.js"></script><script>
+const H=HUD;let state={settings:{},bjs:[],sigs:[]},sigPreviewUrl="";
 const val=id=>H.$("#"+id).value;
-function draw(){const list=[...(state.bjs||[])];if(state.settings.sortMode!=="manual")list.sort((a,b)=>b.amount-a.amount);H.$("#bjCount").textContent=list.length+"명";H.$("#bjRows").innerHTML=list.length?list.map((b,i)=>`<tr><td>${H.esc(b.name)}</td><td>${H.esc(b.team||b.grade||"-")}</td><td class="num">${H.money(b.amount)}</td><td><div class="actions"><button class="secondary" data-edit="${b.id}">수정</button><button class="ghost" data-up="${b.id}">↑</button><button class="ghost" data-down="${b.id}">↓</button><button class="danger" data-del="${b.id}">삭제</button></div></td></tr>`).join(""):'<tr><td colspan="4" class="empty">아직 등록된 스트리머가 없습니다.</td></tr>';
-H.$("#testBj").innerHTML='<option value="">순위 점수에 반영 안 함</option>'+list.map(b=>`<option value="${b.id}">${H.esc(b.name)}</option>`).join("");}
-function loadForm(){const s=state.settings||{};["title","maxRows","unit","sortMode","accent","alertBrand","alertText","alertColor","duration"].forEach(id=>{if(s[id]!==undefined&&H.$("#"+id))H.$("#"+id).value=s[id];});if(s.alertImage){alertImageUrl=s.alertImage;H.$("#alertImagePreview").src=s.alertImage;H.$("#alertImagePreview").hidden=false;}}
-function refresh(s){state=s;draw();loadForm();}
-H.askKey();H.api("/api/state").then(d=>refresh(d)).catch(e=>H.toast(e.message,true));
+function sorted(){const a=[...(state.bjs||[])];if(state.settings.sortMode!=="manual")a.sort((x,y)=>(Number(y.amount)||0)-(Number(x.amount)||0));return a;}
+function drawBjs(){
+ const a=sorted();H.$("#bjCount").textContent=a.length+"명";
+ H.$("#bjRows").innerHTML=a.length?a.map(b=>`<tr><td>${H.esc(b.name)}</td><td class="num">${H.money(b.amount)}</td><td><div class="actions"><button class="secondary" data-edit="${b.id}">수정</button><button class="ghost" data-up="${b.id}" aria-label="위로">↑</button><button class="ghost" data-down="${b.id}" aria-label="아래로">↓</button><button class="danger" data-del="${b.id}">삭제</button></div></td></tr>`).join(""):'<tr><td colspan="3" class="empty">등록된 스트리머가 없습니다.</td></tr>';
+}
+function drawSigs(){
+ const a=state.sigs||[];H.$("#sigCount").textContent=a.length+"개";
+ H.$("#sigList").innerHTML=a.length?a.map(s=>`<article class="sig-item"><img src="${H.esc(s.url)}" alt=""><div class="sig-info"><strong>${H.esc(s.name)}</strong><span>${H.money(s.price)}점</span><button class="danger" data-sig-del="${s.id}">삭제</button></div></article>`).join(""):'<p class="empty">등록된 시그가 없습니다.</p>';
+}
+function loadSettings(){const s=state.settings||{};["title","maxRows","unit","sortMode"].forEach(k=>{if(s[k]!==undefined&&H.$("#"+k))H.$("#"+k).value=s[k];});}
+function refresh(s){state=s;drawBjs();drawSigs();loadSettings();}
+async function reload(){refresh(await H.api("/api/state"));}
+H.askKey();reload().catch(e=>H.toast(e.message,true));
 H.connect(refresh,null,ok=>{H.$("#connDot").classList.toggle("on",ok);H.$("#connText").textContent=ok?"실시간 연결됨":"연결 재시도 중";});
-H.$("#bjForm").onsubmit=async e=>{e.preventDefault();const id=val("bjId");const item={id:id||undefined,name:val("bjName").trim(),team:val("bjTeam").trim(),grade:val("bjGrade").trim(),amount:Number(val("bjAmount"))||0};if(!item.name)return H.toast("이름을 입력하세요.",true);const bjs=[...state.bjs];const i=bjs.findIndex(x=>x.id===id);if(i>=0)bjs[i]={...bjs[i],...item};else bjs.push(item);try{const d=await H.saveState({bjs});refresh(d.state);H.$("#bjForm").reset();H.$("#bjId").value="";H.$("#bjAmount").value=0;H.$("#bjSubmit").textContent="스트리머 추가";H.toast(i>=0?"수정했습니다.":"추가했습니다.");}catch(e){H.toast(e.message,true);}};
+H.$("#bjForm").onsubmit=async e=>{e.preventDefault();const id=val("bjId"),bjs=[...(state.bjs||[])],item={id:id||undefined,name:val("bjName").trim(),amount:Math.max(0,Number(val("bjAmount"))||0)};if(!item.name)return H.toast("이름을 입력하세요.",true);const i=bjs.findIndex(x=>x.id===id);if(i>=0)bjs[i]={...bjs[i],...item};else bjs.push(item);try{const d=await H.saveState({bjs});refresh(d.state);H.$("#bjForm").reset();H.$("#bjId").value="";H.$("#bjAmount").value=0;H.$("#bjSubmit").textContent="스트리머 추가";H.toast(i>=0?"수정했습니다.":"추가했습니다.");}catch(err){H.toast(err.message,true);}};
 H.$("#bjReset").onclick=()=>{H.$("#bjForm").reset();H.$("#bjId").value="";H.$("#bjAmount").value=0;H.$("#bjSubmit").textContent="스트리머 추가";};
-H.$("#bjRows").onclick=async e=>{const t=e.target.closest("button");if(!t)return;const id=t.dataset.edit||t.dataset.del||t.dataset.up||t.dataset.down;const arr=[...state.bjs],i=arr.findIndex(x=>x.id===id);if(i<0)return;if(t.dataset.edit){const b=arr[i];H.$("#bjId").value=b.id;H.$("#bjName").value=b.name;H.$("#bjTeam").value=b.team||"";H.$("#bjGrade").value=b.grade||"";H.$("#bjAmount").value=b.amount;H.$("#bjSubmit").textContent="변경 사항 저장";scrollTo({top:0,behavior:"smooth"});return;}if(t.dataset.del){if(!confirm(`${arr[i].name} 스트리머를 삭제할까요?`))return;arr.splice(i,1);}else{const j=t.dataset.up?i-1:i+1;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];}try{const d=await H.saveState({bjs:arr});refresh(d.state);H.toast("목록을 업데이트했습니다.");}catch(e){H.toast(e.message,true);}};
-H.$("#saveSettings").onclick=async()=>{const settings={title:val("title"),maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),unit:val("unit"),sortMode:val("sortMode"),accent:val("accent"),duration:Number(val("duration"))||7};try{const d=await H.saveState({settings});refresh(d.state);H.toast("순위표 설정 저장 완료");}catch(e){H.toast(e.message,true);}};
-H.$("#alertImage").onchange=async e=>{try{alertImageUrl=await H.upload(e.target.files[0]);H.$("#alertImagePreview").src=alertImageUrl;H.$("#alertImagePreview").hidden=false;}catch(err){H.toast(err.message,true);}};
-H.$("#saveAlert").onclick=async()=>{const settings={alertBrand:val("alertBrand"),alertText:val("alertText"),alertColor:val("alertColor"),duration:Number(val("duration"))||7,alertImage:alertImageUrl};try{const d=await H.saveState({settings});refresh(d.state);H.toast("알림 디자인 저장 완료");}catch(e){H.toast(e.message,true);}};
-H.$("#testForm").onsubmit=async e=>{e.preventDefault();try{await H.api("/api/donation",{method:"POST",body:JSON.stringify({name:val("testName")||"테스트 후원자",amount:Number(val("testAmount"))||1,message:val("testMessage"),bjId:val("testBj"),addToBoard:!!val("testBj")})});H.toast("테스트 알림을 전송했습니다.");}catch(e){H.toast(e.message,true);}};
-H.$("#replay").onclick=()=>H.api("/api/replay",{method:"POST"}).then(()=>H.toast("마지막 알림 재생 요청 완료")).catch(e=>H.toast(e.message,true));
-H.$("#stopAlert").onclick=()=>H.api("/api/alert/stop",{method:"POST"}).then(()=>H.toast("알림을 중지했습니다.")).catch(e=>H.toast(e.message,true));
+H.$("#bjRows").onclick=async e=>{const t=e.target.closest("button");if(!t)return;const id=t.dataset.edit||t.dataset.del||t.dataset.up||t.dataset.down;const a=[...(state.bjs||[])],i=a.findIndex(x=>x.id===id);if(i<0)return;
+ if(t.dataset.edit){const b=a[i];H.$("#bjId").value=b.id;H.$("#bjName").value=b.name;H.$("#bjAmount").value=b.amount;H.$("#bjSubmit").textContent="변경 사항 저장";H.$("#bjName").scrollIntoView({behavior:"smooth",block:"center"});return;}
+ if(t.dataset.del){if(!confirm(`${a[i].name} 스트리머를 삭제할까요?`))return;a.splice(i,1);}
+ else {if(state.settings.sortMode!=="manual")return H.toast("수동 순서로 바꾼 뒤 순서를 조정하세요.",true);const j=t.dataset.up?i-1:i+1;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];}
+ try{const d=await H.saveState({bjs:a});refresh(d.state);}catch(err){H.toast(err.message,true);}
+};
+H.$("#saveSettings").onclick=async()=>{const settings={title:val("title"),maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),unit:val("unit"),sortMode:val("sortMode")};try{const d=await H.saveState({settings});refresh(d.state);H.toast("순위표 설정 저장 완료");}catch(e){H.toast(e.message,true);}};
+H.$("#sigFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(sigPreviewUrl.startsWith("blob:"))URL.revokeObjectURL(sigPreviewUrl);sigPreviewUrl=URL.createObjectURL(f);H.$("#sigPreview").src=sigPreviewUrl;H.$("#sigPreview").hidden=false;}catch(err){H.toast(err.message,true);}};
+H.$("#sigForm").onsubmit=async e=>{e.preventDefault();const f=H.$("#sigFile").files[0];if(!f)return H.toast("시그 이미지를 선택하세요.",true);try{const url=await H.upload(f);await H.api("/api/sig",{method:"POST",body:JSON.stringify({name:val("sigName").trim(),price:Number(val("sigPrice")),url})});await reload();H.$("#sigForm").reset();H.$("#sigPreview").hidden=true;sigPreviewUrl="";H.toast("시그를 추가했습니다.");}catch(err){H.toast(err.message,true);}};
+H.$("#sigList").onclick=async e=>{const b=e.target.closest("[data-sig-del]");if(!b)return;if(!confirm("이 시그를 삭제할까요?"))return;try{await H.api("/api/sig/"+encodeURIComponent(b.dataset.sigDel),{method:"DELETE"});await reload();H.toast("시그를 삭제했습니다.");}catch(err){H.toast(err.message,true);}};
 </script></body></html>
