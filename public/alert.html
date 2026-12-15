@@ -1,0 +1,53 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="base.css">
+<style>
+#card{position:absolute;right:40px;top:40px;display:flex;align-items:center;gap:22px;min-width:460px;max-width:680px;padding:20px 30px 24px 20px;
+ border-radius:26px;overflow:hidden;background:linear-gradient(135deg,rgba(16,20,34,.95),rgba(30,36,60,.93));border:1px solid rgba(255,255,255,.1);
+ box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 44px rgba(var(--rgb),.28);transform:translateX(calc(100% + 100px));opacity:0}
+#card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--accent),transparent)}
+#card.in{transform:none;opacity:1;transition:transform .85s cubic-bezier(.22,1,.36,1),opacity .4s}
+#card.out{transform:translateX(calc(100% + 100px));opacity:0;transition:transform .7s cubic-bezier(.6,0,.9,.4),opacity .6s}
+#sigwrap{flex:none;width:var(--sig,132px);height:var(--sig,132px);border-radius:22px;overflow:hidden;background:#0b0e17;
+ box-shadow:0 0 0 2px rgba(var(--rgb),.9),0 0 32px rgba(var(--rgb),.5)}
+#sig{width:100%;height:100%;object-fit:cover;display:block}
+#info{min-width:0}
+#tag{font-size:12px;font-weight:800;letter-spacing:.28em;color:var(--accent)}
+#name{font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#amt{font-size:44px;font-weight:900;line-height:1.1;color:var(--accent);font-variant-numeric:tabular-nums;text-shadow:0 0 24px rgba(var(--rgb),.55)}
+#amt small{font-size:20px;margin-left:5px;opacity:.8}
+#msg{font-size:19px;line-height:1.4;margin-top:8px;color:#dfe5f5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+#bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.06)}
+#bar i{display:block;height:100%;background:var(--accent);transform-origin:left;box-shadow:0 0 12px var(--accent)}
+.in #sigwrap{animation:pop .9s .25s both cubic-bezier(.34,1.56,.64,1)}
+.in #tag,.in #name,.in #amt,.in #msg{animation:up .65s both cubic-bezier(.22,1,.36,1)}
+.in #tag{animation-delay:.3s}.in #name{animation-delay:.4s}.in #amt{animation-delay:.5s}.in #msg{animation-delay:.62s}
+@keyframes pop{0%{transform:scale(.55) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes up{0%{transform:translateY(16px);opacity:0}100%{transform:none;opacity:1}}
+</style>
+<div id="card"><div id="sigwrap"><img id="sig" alt=""></div>
+<div id="info"><div id="tag">DONATION</div><div id="name"></div><div id="amt"><b id="amtN">0</b><small id="unit">원</small></div><div id="msg"></div></div>
+<div id="bar"><i></i></div></div>
+<script src="common.js"></script>
+<script>
+const $=id=>document.getElementById(id),card=$('card');
+let S=null,q=[],busy=false,timer;
+async function next(){
+  if(busy||!q.length)return;busy=true;
+  const ev=q.shift(),set=(S&&S.settings)||{duration:7,unit:'원'},dur=q.length>=3?set.duration*.6:set.duration;
+  if(ev.sig){$('sig').src=ev.sig+'?t='+Date.now();try{await $('sig').decode()}catch(e){}$('sigwrap').style.display=''}else $('sigwrap').style.display='none';
+  $('name').textContent=ev.name||'익명';$('msg').textContent=ev.message;$('msg').style.display=ev.message?'':'none';
+  $('unit').textContent=set.unit||'원';$('amtN').textContent='0';
+  card.classList.remove('in','out');void card.offsetWidth;card.classList.add('in');
+  setTimeout(()=>countTo($('amtN'),0,ev.amount,1200),500);
+  const bar=document.querySelector('#bar i');bar.style.transition='none';bar.style.transform='scaleX(1)';void bar.offsetWidth;
+  bar.style.transition=`transform ${dur}s linear`;bar.style.transform='scaleX(0)';
+  timer=setTimeout(hide,dur*1000);
+}
+function hide(){clearTimeout(timer);card.classList.remove('in');card.classList.add('out');setTimeout(()=>{busy=false;next()},850)}
+connect(m=>{
+  if(m.type==='state'){S=m.state;applyTheme(S.settings)}
+  else if(m.type==='alert'){q.push(m.ev);next()}
+  else if(m.type==='alertstop'){q=[];if(busy)hide()}
+});
+</script>

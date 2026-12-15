@@ -1,0 +1,79 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="base.css">
+<style>
+#panel{position:absolute;left:40px;top:40px;width:480px;transition:opacity .6s,transform .9s cubic-bezier(.22,1,.36,1)}
+#panel.off{opacity:0;transform:translateX(-40px)}
+#head{display:flex;align-items:center;gap:12px;height:44px;margin-bottom:16px;padding:0 4px}
+#live{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:ping 2s infinite}
+#title{font-size:25px;font-weight:800;letter-spacing:-.02em;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+#head i{flex:1;height:2px;background:linear-gradient(90deg,rgba(var(--rgb),.8),transparent)}
+#list{position:relative;transition:height .7s cubic-bezier(.22,1,.36,1)}
+.row{position:absolute;left:0;right:0;height:64px;display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:14px;
+ padding:0 20px 0 14px;border-radius:16px;overflow:hidden;opacity:0;--c:var(--accent);
+ background:linear-gradient(100deg,rgba(18,22,36,.92),rgba(28,34,56,.88));border:1px solid rgba(255,255,255,.08);
+ box-shadow:0 10px 28px rgba(0,0,0,.35);transition:transform .85s cubic-bezier(.22,1,.36,1),opacity .5s ease}
+.row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.row[data-rank="1"]{--c:#ffd36b}.row[data-rank="2"]{--c:#d7deec}.row[data-rank="3"]{--c:#e9a56f}
+.row[data-rank="1"]::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.14) 50%,transparent 65%);
+ transform:translateX(-120%);animation:sweep 4.5s ease-in-out infinite}
+.rk{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--c);background:rgba(255,255,255,.05);color:var(--c);font-weight:800;font-size:20px}
+.rk.flip{animation:flip .7s cubic-bezier(.22,1,.36,1)}
+.mid{display:flex;align-items:center;gap:10px;min-width:0}
+.gd{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;color:var(--c);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);white-space:nowrap}
+.nm{font-size:23px;font-weight:700;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.am{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.am small{font-size:14px;opacity:.65;margin-left:3px;font-weight:600}
+.mvt{font-size:13px;font-weight:800;animation:tag 2.6s forwards}.mvt.up{color:#4ade80}.mvt.dn{color:#fb7185}
+.row.pulse{animation:pulse 1s ease-out}
+.fl{position:absolute;right:20px;top:5px;font-size:14px;font-weight:800;color:var(--c);animation:fl 1.6s forwards;pointer-events:none}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(var(--rgb),.7)}70%,100%{box-shadow:0 0 0 12px rgba(var(--rgb),0)}}
+@keyframes sweep{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes flip{0%{transform:rotateX(90deg) scale(.7)}100%{transform:rotateX(0) scale(1)}}
+@keyframes tag{0%{opacity:0;transform:translateY(6px)}12%,80%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes pulse{0%{box-shadow:0 10px 28px rgba(0,0,0,.35)}25%{box-shadow:0 0 0 2px var(--c),0 0 40px rgba(var(--rgb),.55)}100%{box-shadow:0 10px 28px rgba(0,0,0,.35)}}
+@keyframes fl{0%{opacity:0;transform:translateY(8px)}15%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+</style>
+<div id="panel"><div id="head"><span id="live"></span><span id="title"></span><i></i></div><div id="list"></div></div>
+<script src="common.js"></script>
+<script>
+const STEP=74,list=document.getElementById('list'),panel=document.getElementById('panel'),M=new Map();let first=true;
+function addTag(el,t,c){const s=document.createElement('span');s.className='mvt '+c;s.textContent=t;el.querySelector('.mid').appendChild(s);setTimeout(()=>s.remove(),2700)}
+function render(S){
+  applyTheme(S.settings);const b=S.board,unit=S.settings.unit;
+  panel.classList.toggle('off',!b.show);document.getElementById('title').textContent=b.title;
+  const rows=b.rows.slice(0,b.maxRows);list.style.height=Math.max(0,rows.length*STEP-10)+'px';
+  const keep=new Set(rows.map(r=>r.id));
+  M.forEach((o,id)=>{if(!keep.has(id)){o.el.style.opacity=0;o.el.style.transform=`translate(-60px,${o.y}px)`;const e=o.el;setTimeout(()=>e.remove(),700);M.delete(id)}});
+  rows.forEach((r,i)=>{
+    let o=M.get(r.id),y=i*STEP;const isNew=!o;
+    if(isNew){
+      const el=document.createElement('div');el.className='row';
+      el.innerHTML='<div class="rk"><b></b></div><div class="mid"><span class="gd"></span><span class="nm"></span></div><div class="am"><b></b><small></small></div>';
+      list.appendChild(el);o={el,rank:0,amt:r.amount,y};M.set(r.id,o);
+      el.style.transform=`translate(-70px,${y}px)`;
+      const d=first?i*100:0;el.style.transitionDelay=d+'ms';
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.opacity=1;el.style.transform=`translate(0,${y}px)`}));
+      setTimeout(()=>el.style.transitionDelay='0ms',d+1000);
+      el.querySelector('.am b').textContent=fmt(r.amount);
+    }
+    const el=o.el,rk=el.querySelector('.rk'),n=i+1;
+    el.dataset.rank=n;
+    if(o.rank!==n){rk.firstChild.textContent=n;
+      if(o.rank){rk.classList.remove('flip');void rk.offsetWidth;rk.classList.add('flip');
+        if(n<o.rank){addTag(el,'▲'+(o.rank-n),'up');el.style.zIndex=4;setTimeout(()=>el.style.zIndex='',1100)}else addTag(el,'▼'+(n-o.rank),'dn')}
+      o.rank=n}
+    if(!isNew&&o.y!==y){el.style.transform=`translate(0,${y}px)`}
+    o.y=y;
+    const gd=el.querySelector('.gd');gd.textContent=r.grade;gd.style.display=r.grade?'':'none';
+    el.querySelector('.nm').textContent=r.name;
+    el.querySelector('.am small').textContent=unit;el.querySelector('.am').style.display=b.showAmount?'':'none';
+    if(!isNew&&r.amount!==o.amt){
+      countTo(el.querySelector('.am b'),o.amt,r.amount,1000);
+      if(r.amount>o.amt){el.classList.remove('pulse');void el.offsetWidth;el.classList.add('pulse');
+        const f=document.createElement('div');f.className='fl';f.textContent='+'+fmt(r.amount-o.amt);el.appendChild(f);setTimeout(()=>f.remove(),1700)}
+      o.amt=r.amount}
+  });
+  first=false;
+}
+connect(m=>{if(m.type==='state')render(m.state)});
+</script>

@@ -1,0 +1,137 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HUD 리모컨</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="base.css">
+<style>
+:root{--bg:#0c0f18;--card:#151a28;--line:#242b40;--tx:#e8ecf7;--mut:#8a93ad}
+html,body{overflow:auto;background:var(--bg);color:var(--tx)}
+body{max-width:640px;margin:auto;padding:12px 14px 90px}
+h1{font-size:18px;margin:6px 2px}
+nav{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+nav button{flex:1;padding:12px;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:12px;font:inherit;font-weight:700}
+nav button.on{background:var(--accent);color:#0b0e17;border-color:var(--accent)}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.card h3{margin:0 0 10px;font-size:13px;color:var(--mut);letter-spacing:.05em}
+input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1320;color:var(--tx);font:inherit;font-size:16px}
+input[type=checkbox]{width:20px;height:20px;padding:0}input[type=range]{padding:0}input[type=color]{height:44px;padding:2px}
+label.ck{display:flex;align-items:center;gap:10px;margin:8px 0;color:var(--tx)}
+.btn{padding:13px 16px;border:0;border-radius:12px;background:var(--accent);color:#0b0e17;font:inherit;font-weight:800;font-size:16px}
+.btn.big{width:100%;padding:16px;font-size:18px}.btn.g{background:#232a40;color:var(--tx)}
+.row2{display:flex;gap:8px;margin-top:8px}.row2>*{flex:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips button{padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:#0f1320;color:var(--tx);font:inherit;font-size:14px}
+#sigs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-bottom:10px}
+.tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#0f1320;display:grid;place-items:center;color:var(--mut);font-size:13px}
+.tile.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(var(--rgb),.35)}
+.tile img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.tile em{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);font-size:11px;font-style:normal;padding:2px 4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:11px}
+.rw{display:grid;grid-template-columns:26px 1fr 1.3fr 1.2fr;gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.rw:first-child{border-top:0}.rw .n{font-weight:800;color:var(--accent);text-align:center}
+.rw input{padding:10px 8px;font-size:15px}
+.ctl{grid-column:2/-1;display:flex;gap:6px}.ctl button{flex:1;padding:8px;border-radius:9px;border:1px solid var(--line);background:#0f1320;color:var(--tx);font:inherit;font-size:13px}
+.sw{display:flex;gap:8px;margin-top:8px}.sw button{width:34px;height:34px;border-radius:50%;border:2px solid #fff3}
+small.h{color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);background:var(--accent);color:#0b0e17;font-weight:800;padding:12px 20px;border-radius:99px;opacity:0;transition:.3s;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<h1>🎛 HUD 리모컨</h1>
+<nav><button data-t="send" class="on">후원 알림</button><button data-t="board">순위표</button><button data-t="set">설정</button></nav>
+
+<div class="tab on" id="tab-send">
+ <div class="card"><h3>시그 선택 (gif 가능)</h3><div id="sigs"></div>
+  <div class="row2"><input id="signame" placeholder="시그 이름 (선택)"><label class="btn g" style="text-align:center;display:block">＋ 시그 추가<input id="file" type="file" accept="image/*" multiple hidden></label></div></div>
+ <div class="card"><h3>알림 내용</h3>
+  <input id="an" placeholder="후원자명"><div style="height:8px"></div>
+  <input id="aa" inputmode="numeric" placeholder="금액">
+  <div class="chips" id="chips"></div>
+  <textarea id="am" rows="2" placeholder="메시지 (선택)"></textarea>
+  <label class="ck"><input type="checkbox" id="ab"> 이름이 같은 순위표 행에 금액 합산</label>
+  <button class="btn big" id="send">알림 보내기</button>
+  <div class="row2"><button class="btn g" id="replay">↻ 마지막 알림 다시</button><button class="btn g" id="stop">✕ 알림 비우기</button></div></div>
+</div>
+
+<div class="tab" id="tab-board">
+ <div class="card"><h3>순위표 설정</h3><input id="bt" placeholder="제목">
+  <label class="ck"><input type="checkbox" id="bshow"> 순위표 보이기</label>
+  <label class="ck"><input type="checkbox" id="bamt"> 금액 표시</label>
+  <div class="row2" style="align-items:center"><span>최대 표시 줄 수</span><input id="bmax" type="number" min="1" max="20"></div></div>
+ <div class="card"><h3>순위 (위에서부터 1등)</h3><div id="rows"></div>
+  <div class="row2"><button class="btn" id="add">＋ 행 추가</button><button class="btn g" id="sort">금액순 정렬</button></div>
+  <div class="row2"><button class="btn g" id="clr">전체 비우기</button></div></div>
+</div>
+
+<div class="tab" id="tab-set">
+ <div class="card"><h3>포인트 색상</h3><input type="color" id="acc"><div class="sw" id="sw"></div></div>
+ <div class="card"><h3>알림 설정</h3>
+  <div>표시 시간 <b id="durv"></b>초</div><input type="range" id="dur" min="3" max="20">
+  <div style="margin-top:10px">시그 크기 <b id="szv"></b>px</div><input type="range" id="sz" min="80" max="240" step="4"></div>
+ <div class="card"><h3>금액 단위</h3><input id="unit" placeholder="원" maxlength="6"></div>
+</div>
+<div id="toast"></div>
+<script src="common.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+let S=null,sel='',bt,st;
+const api=(p,b,m='POST')=>fetch('/api/'+p,{method:m,headers:{'Content-Type':'application/json','X-HUD-Key':HUD_KEY},body:b?JSON.stringify(b):undefined}).then(r=>r.json()).catch(()=>({}));
+const saveBoard=now=>{clearTimeout(bt);bt=setTimeout(()=>S&&api('board',S.board),now?0:250)};
+const saveSet=()=>{clearTimeout(st);st=setTimeout(()=>S&&api('settings',S.settings),200)};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)};
+const foc=id=>{const a=document.activeElement;return a&&a.closest&&a.closest('#'+id)&&['INPUT','TEXTAREA'].includes(a.tagName)};
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#tab-'+b.dataset.t).classList.add('on')});
+
+/* ---- 후원 알림 ---- */
+function renderSigs(){$('#sigs').innerHTML=`<div class="tile ${sel?'':'on'}" data-id="">시그 없음</div>`+
+  S.sigs.map(s=>`<div class="tile ${sel===s.url?'on':''}" data-id="${esc(s.url)}"><img src="${esc(s.url)}"><em>${esc(s.name)}</em><button class="x" data-del="${esc(s.id)}">✕</button></div>`).join('')}
+$('#sigs').onclick=e=>{const d=e.target.dataset.del;
+  if(d){if(confirm('이 시그를 삭제할까요?'))api('sig/'+d,null,'DELETE');return}
+  const t=e.target.closest('.tile');if(t){sel=t.dataset.id;renderSigs()}};
+$('#file').onchange=async e=>{for(const f of e.target.files){
+  const nm=($('#signame').value||f.name.replace(/\.[^.]+$/,'')).slice(0,20);
+  const r=await fetch('/api/sig?name='+encodeURIComponent(nm),{method:'POST',headers:{'Content-Type':f.type,'X-HUD-Key':HUD_KEY},body:f}).then(r=>r.json()).catch(()=>({}));
+  toast(r.ok?'시그 추가됨':'gif/png/jpg/webp 이미지만 가능')}e.target.value='';$('#signame').value=''};
+[1000,5000,10000,50000,100000].forEach(v=>{const b=document.createElement('button');b.textContent=v.toLocaleString();b.onclick=()=>$('#aa').value=v;$('#chips').appendChild(b)});
+$('#send').onclick=async()=>{
+  const r=await api('alert',{sig:sel,name:$('#an').value,amount:+($('#aa').value.replace(/[^\d]/g,''))||0,message:$('#am').value,addToBoard:$('#ab').checked});
+  toast(r.matched?'알림 전송 + 순위표 합산':($('#ab').checked?'알림 전송 (일치하는 이름 없음)':'알림 전송'))};
+$('#replay').onclick=()=>api('replay');$('#stop').onclick=()=>api('alert/stop');
+
+/* ---- 순위표 ---- */
+function renderBoard(){const b=S.board;$('#bt').value=b.title;$('#bshow').checked=b.show;$('#bamt').checked=b.showAmount;$('#bmax').value=b.maxRows;
+  $('#rows').innerHTML=b.rows.map((r,i)=>`<div class="rw" data-i="${i}"><span class="n">${i+1}</span>
+   <input data-k="grade" placeholder="직급" value="${esc(r.grade)}"><input data-k="name" placeholder="이름" value="${esc(r.name)}">
+   <input data-k="amount" inputmode="numeric" placeholder="금액" value="${r.amount}">
+   <div class="ctl"><button data-a="up">▲ 위로</button><button data-a="dn">▼ 아래로</button><button data-a="del">삭제</button></div></div>`).join('')}
+$('#rows').addEventListener('input',e=>{const w=e.target.closest('.rw'),k=e.target.dataset.k;if(!w||!k)return;
+  S.board.rows[+w.dataset.i][k]=k==='amount'?(Number(e.target.value.replace(/[^\d]/g,''))||0):e.target.value;saveBoard()});
+$('#rows').addEventListener('click',e=>{const a=e.target.dataset.a,w=e.target.closest('.rw');if(!a||!w)return;
+  const i=+w.dataset.i,R=S.board.rows;
+  if(a==='up'&&i>0){[R[i-1],R[i]]=[R[i],R[i-1]]}
+  if(a==='dn'&&i<R.length-1){[R[i+1],R[i]]=[R[i],R[i+1]]}
+  if(a==='del')R.splice(i,1);
+  renderBoard();saveBoard(true)});
+$('#add').onclick=()=>{S.board.rows.push({id:uid(),grade:'',name:'',amount:0});renderBoard();saveBoard(true)};
+$('#sort').onclick=()=>{S.board.rows.sort((a,b)=>b.amount-a.amount);renderBoard();saveBoard(true)};
+$('#clr').onclick=()=>{if(confirm('순위표를 전부 비울까요?')){S.board.rows.length=0;renderBoard();saveBoard(true)}};
+$('#bt').oninput=e=>{S.board.title=e.target.value;saveBoard()};
+$('#bshow').onchange=e=>{S.board.show=e.target.checked;saveBoard(true)};
+$('#bamt').onchange=e=>{S.board.showAmount=e.target.checked;saveBoard(true)};
+$('#bmax').oninput=e=>{S.board.maxRows=+e.target.value||10;saveBoard()};
+
+/* ---- 설정 ---- */
+['#7c9cff','#ff6b8b','#34d399','#fbbf24','#a78bfa','#22d3ee','#ffffff'].forEach(c=>{const b=document.createElement('button');b.style.background=c;
+  b.onclick=()=>{S.settings.accent=c;$('#acc').value=c;applyTheme(S.settings);saveSet()};$('#sw').appendChild(b)});
+function renderSet(){const s=S.settings;$('#acc').value=s.accent.length===4?'#'+s.accent.slice(1).split('').map(c=>c+c).join(''):s.accent;
+  $('#dur').value=s.duration;$('#durv').textContent=s.duration;$('#sz').value=s.sigSize;$('#szv').textContent=s.sigSize;$('#unit').value=s.unit}
+$('#acc').oninput=e=>{S.settings.accent=e.target.value;applyTheme(S.settings);saveSet()};
+$('#dur').oninput=e=>{S.settings.duration=+e.target.value;$('#durv').textContent=e.target.value;saveSet()};
+$('#sz').oninput=e=>{S.settings.sigSize=+e.target.value;$('#szv').textContent=e.target.value;saveSet()};
+$('#unit').oninput=e=>{S.settings.unit=e.target.value;saveSet()};
+
+connect(m=>{if(m.type!=='state')return;S=m.state;applyTheme(S.settings);
+  if(sel&&!S.sigs.some(s=>s.url===sel))sel='';renderSigs();
+  if(!foc('tab-board'))renderBoard();if(!foc('tab-set'))renderSet()});
+</script>

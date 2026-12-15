@@ -1,0 +1,4 @@
+:root{--accent:#7c9cff;--rgb:124,156,255}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;color:#fff;overflow:hidden;-webkit-font-smoothing:antialiased;
+ font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
