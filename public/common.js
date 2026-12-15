@@ -1,4 +1,51 @@
-const HUD_KEY=(()=>{let k=sessionStorage.getItem('hud_key')||new URLSearchParams(location.search).get('key')||'';if(!k){k=prompt('Render 환경변수 HUD_KEY를 설정했다면 접속 코드를 입력하세요. 설정하지 않았다면 취소를 누르세요.')||'';}if(k)sessionStorage.setItem('hud_key',k);return k||''})();
-const api=async(path,body,method='POST',raw=false)=>{const headers={'X-HUD-Key':HUD_KEY};if(!raw)headers['Content-Type']='application/json';const r=await fetch('/api/'+path,{method,headers,body:body===undefined?undefined:raw?body:JSON.stringify(body)});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.error||('요청 실패 ('+r.status+')'));return data};
-function connect(on){const u=new URLSearchParams();if(HUD_KEY)u.set('key',HUD_KEY);const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?'+u);ws.onmessage=e=>{try{on(JSON.parse(e.data))}catch{}};ws.onclose=()=>setTimeout(()=>connect(on),2000);ws.onerror=()=>ws.close();return ws}
-const money=n=>Math.round(Number(n)||0).toLocaleString('ko-KR');
+/* Excel HUD shared client */
+(() => {
+  const $ = (s, r=document) => r.querySelector(s);
+  const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+  const key = () => sessionStorage.getItem("HUD_KEY") || "";
+  const api = async (url, options={}) => {
+    const headers = {...(options.headers||{}), "x-hud-key": key()};
+    if (options.body && !(options.body instanceof Blob)) headers["Content-Type"] = "application/json";
+    const res = await fetch(url, {...options, headers});
+    const data = await res.json().catch(()=>({}));
+    if (!res.ok) throw new Error(data.error || `요청 실패 (${res.status})`);
+    return data;
+  };
+  const saveState = state => api("/api/state", {method:"PUT", body:JSON.stringify(state)});
+  const money = n => new Intl.NumberFormat("ko-KR").format(Number(n)||0);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const toast = (msg, bad=false) => {
+    let el=$("#toast");
+    if(!el){el=document.createElement("div");el.id="toast";document.body.append(el);}
+    el.textContent=msg; el.className=bad?"show bad":"show";
+    clearTimeout(window.__toastTimer); window.__toastTimer=setTimeout(()=>el.className="",2600);
+  };
+  const askKey = () => {
+    const current=key();
+    if(current) return current;
+    const v=prompt("HUD_KEY를 설정했다면 입력하세요. 설정하지 않았다면 비워두세요.");
+    if(v!==null) sessionStorage.setItem("HUD_KEY",v.trim());
+    return key();
+  };
+  const connect = (onState, onAlert, onStatus) => {
+    let ws, retry=1200, closed=false;
+    const open=()=>{
+      const proto=location.protocol==="https:"?"wss:":"ws:";
+      const k=key();
+      ws=new WebSocket(`${proto}//${location.host}/ws${k?"?key="+encodeURIComponent(k):""}`);
+      ws.onopen=()=>{retry=1200;onStatus?.(true);};
+      ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.type==="state")onState?.(m.state);if(m.type==="alert")onAlert?.(m.event);if(m.type==="alertstop")onAlert?.(null);}catch{}};
+      ws.onclose=()=>{onStatus?.(false);if(!closed){setTimeout(open,retry);retry=Math.min(retry*1.7,10000);}};
+      ws.onerror=()=>ws.close();
+    };
+    open();
+    return ()=>{closed=true;ws?.close();};
+  };
+  const upload = async file => {
+    if(!file) return "";
+    if(!/^image\/(gif|png|jpeg|webp)$/.test(file.type)) throw new Error("GIF, PNG, JPG, WEBP 이미지만 업로드할 수 있어요.");
+    const res=await fetch("/api/upload",{method:"POST",headers:{"Content-Type":file.type,"x-hud-key":key()},body:file});
+    const data=await res.json(); if(!res.ok)throw new Error(data.error||"업로드 실패"); return data.url;
+  };
+  window.HUD={ $, $$, api, saveState, money, esc, toast, askKey, connect, upload };
+})();
