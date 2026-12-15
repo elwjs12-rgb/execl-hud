@@ -44,3 +44,13 @@ body.display{padding:0;margin:0;background:transparent;overflow:hidden}
 .rank-table .score-cell.score-pop::after{content:'뾰옹!';position:absolute;right:4%;top:-.9em;font-size:.62em;color:#fff;background:#e35b19;border:1px solid #fff8;border-radius:999px;padding:.12em .45em;text-shadow:none;animation:boingTag .78s ease-out forwards;pointer-events:none}
 @keyframes scoreBoing{0%{transform:scale(1)}32%{transform:scale(1.22) translateY(-3px)}62%{transform:scale(.96)}100%{transform:scale(1)}}
 @keyframes boingTag{0%{opacity:0;transform:translateY(8px) scale(.65)}22%{opacity:1;transform:translateY(-5px) scale(1.1)}72%{opacity:1}100%{opacity:0;transform:translateY(-18px) scale(.9)}}
+
+/* 일반 행 구분선 */
+.rank-table tbody tr td {
+  border-top: 1px solid #000 !important;
+}
+
+/* 3개마다 두꺼운 구분선 */
+.rank-table tbody tr.rank-group-end td {
+  border-bottom: 2px solid #000 !important;
+}
