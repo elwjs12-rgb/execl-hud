@@ -3,7 +3,7 @@
 <title>Excel HUD 관리자</title><link rel="stylesheet" href="/base.css"></head>
 <body><main class="app">
 <header class="topbar"><div class="brand"><div class="brand-mark">E</div><div><h1>EXCEL HUD <span class="pill">ADMIN</span></h1><p>스트리머 · 순위 · 시그 관리</p></div></div><div class="status"><i class="dot" id="connDot"></i><span id="connText">연결 확인 중</span></div></header>
-<nav class="tabs"><a class="active" href="/">관리자</a><a href="/rank.html" target="_blank">순위표</a><a href="/alert.html" target="_blank">알림 화면</a><a href="/remote.html" target="_blank">리모컨</a></nav>
+<nav class="tabs"><a class="active" href="/">관리자</a><a href="/rank.html" target="_blank">순위표</a><a href="/alert.html" target="_blank">알림 화면</a><a href="/current.html" target="_blank">현재 시그</a><a href="/next.html" target="_blank">다음 시그</a><a href="/remote.html" target="_blank">리모컨</a></nav>
 <section class="grid">
 <div class="panel">
  <div class="panel-head"><h2>스트리머 관리</h2><span class="pill" id="bjCount">0명</span></div>
@@ -28,6 +28,7 @@
  <form id="sigForm" class="stack">
   <div class="field-grid"><label>시그명<input id="sigName" maxlength="24" placeholder="예: NO BATIDAO" required></label><label>시그 가격 / 점수<input id="sigPrice" type="number" min="1" step="1" placeholder="예: 170000" required></label></div>
   <label>시그 이미지 (GIF / PNG / JPG / WEBP)<input id="sigFile" type="file" accept="image/gif,image/png,image/jpeg,image/webp" required></label>
+  <label>시그 음악 (MP3, 최대 2분)<input id="sigAudio" type="file" accept="audio/mpeg,.mp3" required></label>
   <img id="sigPreview" class="preview-img" hidden alt="시그 미리보기">
   <button type="submit" id="sigSubmit">시그 추가</button>
  </form>
@@ -62,6 +63,6 @@ H.$("#bjRows").onclick=async e=>{const t=e.target.closest("button");if(!t)return
 };
 H.$("#saveSettings").onclick=async()=>{const settings={title:val("title"),maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),unit:val("unit"),sortMode:val("sortMode")};try{const d=await H.saveState({settings});refresh(d.state);H.toast("순위표 설정 저장 완료");}catch(e){H.toast(e.message,true);}};
 H.$("#sigFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(sigPreviewUrl.startsWith("blob:"))URL.revokeObjectURL(sigPreviewUrl);sigPreviewUrl=URL.createObjectURL(f);H.$("#sigPreview").src=sigPreviewUrl;H.$("#sigPreview").hidden=false;}catch(err){H.toast(err.message,true);}};
-H.$("#sigForm").onsubmit=async e=>{e.preventDefault();const f=H.$("#sigFile").files[0];if(!f)return H.toast("시그 이미지를 선택하세요.",true);try{const url=await H.upload(f);await H.api("/api/sig",{method:"POST",body:JSON.stringify({name:val("sigName").trim(),price:Number(val("sigPrice")),url})});await reload();H.$("#sigForm").reset();H.$("#sigPreview").hidden=true;sigPreviewUrl="";H.toast("시그를 추가했습니다.");}catch(err){H.toast(err.message,true);}};
+H.$("#sigForm").onsubmit=async e=>{e.preventDefault();const f=H.$("#sigFile").files[0],audio=H.$("#sigAudio").files[0];if(!f)return H.toast("시그 이미지를 선택하세요.",true);if(!audio)return H.toast("시그 MP3 음악을 선택하세요.",true);try{let duration=0;if(audio){duration=await new Promise((resolve,reject)=>{const a=document.createElement("audio");a.preload="metadata";a.onloadedmetadata=()=>{URL.revokeObjectURL(a.src);resolve(a.duration);};a.onerror=()=>reject(new Error("MP3 파일을 읽을 수 없습니다."));a.src=URL.createObjectURL(audio);});if(!Number.isFinite(duration)||duration>120.1)throw new Error("시그 음악은 최대 2분까지만 등록할 수 있습니다.");}const url=await H.upload(f),audioUrl=audio?await H.upload(audio):"";await H.api("/api/sig",{method:"POST",body:JSON.stringify({name:val("sigName").trim(),price:Number(val("sigPrice")),url,audioUrl})});await reload();H.$("#sigForm").reset();H.$("#sigPreview").hidden=true;sigPreviewUrl="";H.toast("시그를 추가했습니다.");}catch(err){H.toast(err.message,true);}};
 H.$("#sigList").onclick=async e=>{const b=e.target.closest("[data-sig-del]");if(!b)return;if(!confirm("이 시그를 삭제할까요?"))return;try{await H.api("/api/sig/"+encodeURIComponent(b.dataset.sigDel),{method:"DELETE"});await reload();H.toast("시그를 삭제했습니다.");}catch(err){H.toast(err.message,true);}};
 </script></body></html>

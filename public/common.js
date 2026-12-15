@@ -43,7 +43,7 @@
   };
   const upload = async file => {
     if(!file) return "";
-    if(!/^image\/(gif|png|jpeg|webp)$/.test(file.type)) throw new Error("GIF, PNG, JPG, WEBP 이미지만 업로드할 수 있어요.");
+    if(!(/^image\/(gif|png|jpeg|webp)$/.test(file.type)||file.type==="audio/mpeg"||file.type==="audio/mp3")) throw new Error("GIF/PNG/JPG/WEBP 이미지 또는 MP3만 업로드할 수 있어요.");
     const res=await fetch("/api/upload",{method:"POST",headers:{"Content-Type":file.type,"x-hud-key":key()},body:file});
     const data=await res.json(); if(!res.ok)throw new Error(data.error||"업로드 실패"); return data.url;
   };

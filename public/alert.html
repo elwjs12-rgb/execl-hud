@@ -1,9 +1,13 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>후원 알림</title><link rel="stylesheet" href="/style.css"></head><body class="display alert-display"><main class="alert-stage"><section id="alertCard" class="alert-card alert-hidden"><div class="alert-art" id="alertArt"></div><div class="alert-amount" id="alertAmount"></div><div class="alert-copy" id="alertCopy"></div><div class="alert-name" id="alertName"></div><div class="alert-message" id="alertMessage"></div></section></main><script src="/common.js"></script><script>
-const H=HUD;H.askKey();let settings={},hideTimer;function apply(s){settings=s.settings||{};}
-function show(ev){const card=H.$("#alertCard");clearTimeout(hideTimer);if(!ev){card.classList.add("alert-hidden");return;}
- const art=H.$("#alertArt");art.innerHTML="";const src=ev.sig||settings.alertImage;
- if(src){const img=document.createElement("img");img.src=src;img.alt=ev.sigName||"후원 시그";art.append(img);}
- else if(settings.alertBrand){const brand=document.createElement("div");brand.className="alert-brand";brand.textContent=settings.alertBrand;art.append(brand);}
- H.$("#alertAmount").textContent=H.money(ev.amount);H.$("#alertCopy").textContent=ev.sigName?`${ev.sigName} 후원 감사합니다!`:(settings.alertText||"후원 감사합니다!");H.$("#alertCopy").style.color=settings.alertColor||"#ffd35f";H.$("#alertName").textContent=(ev.name||"익명")+"님";H.$("#alertMessage").textContent=ev.message||"";card.classList.remove("alert-hidden");hideTimer=setTimeout(()=>card.classList.add("alert-hidden"),Math.max(2,Math.min(30,Number(settings.duration)||7))*1000);}
-H.api("/api/state").then(apply).catch(()=>{});H.connect(apply,show);
-</script></body></html>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>후원 알림</title><link rel="stylesheet" href="/style.css"></head><body class="display alert-display"><main class="alert-stage"><section id="alertCard" class="alert-card alert-hidden"><div class="alert-art" id="alertArt"></div><div class="alert-amount" id="alertAmount"></div><div class="alert-copy" id="alertCopy"></div><div class="alert-name" id="alertName"></div><div class="alert-message" id="alertMessage"></div><button id="enableAudio" class="audio-enable" hidden>음악 재생 시작</button></section></main><audio id="sigAudio" preload="auto"></audio><script src="/common.js"></script><script>
+const H=HUD;H.askKey();let settings={},activeId=null,hideTimer=null,audioFailed=false;const audio=H.$("#sigAudio");
+function hide(){clearTimeout(hideTimer);audio.pause();audio.removeAttribute("src");H.$("#alertCard").classList.add("alert-hidden");activeId=null;}
+function finish(id){if(!id)return;H.api("/api/queue/complete",{method:"POST",body:JSON.stringify({id})}).catch(()=>{});}
+function show(ev){if(!ev){hide();return;}if(activeId===ev.id)return;hide();activeId=ev.id;const card=H.$("#alertCard"),art=H.$("#alertArt");art.innerHTML="";if(ev.sig){const img=document.createElement("img");img.src=ev.sig;img.alt="후원 이미지";art.append(img);}else if(settings.alertBrand){const brand=document.createElement("div");brand.className="alert-brand";brand.textContent=settings.alertBrand;art.append(brand);}
+ H.$("#alertAmount").textContent=H.money(ev.amount);const waited=Math.max(0,Math.floor((Date.now()-(Number(ev.enqueuedAt)||Date.now()))/60000));const prefix=waited>0?`[${waited}분전] `:"";H.$("#alertCopy").textContent=prefix+(settings.alertText||"후원 감사합니다!");H.$("#alertCopy").style.color=settings.alertColor||"#ffd35f";H.$("#alertName").textContent=(ev.name||"익명")+"님";H.$("#alertMessage").textContent=ev.message||"";card.classList.remove("alert-hidden");
+ clearTimeout(hideTimer);H.$("#enableAudio").hidden=true;audioFailed=false;
+ if(ev.audio){audio.src=ev.audio;audio.currentTime=0;audio.onended=()=>finish(ev.id);audio.onerror=()=>{audioFailed=true;H.$("#enableAudio").hidden=false;H.$("#enableAudio").textContent="음악 오류 - 다음 시그로 넘기기";};audio.play().then(()=>{}).catch(()=>{H.$("#enableAudio").hidden=false;});}
+ else{hideTimer=setTimeout(()=>finish(ev.id),Math.max(2,Math.min(30,Number(settings.duration)||7))*1000);}
+}
+H.$("#enableAudio").onclick=()=>{if(audioFailed||!audio.src){finish(activeId);return;}audio.play().then(()=>H.$("#enableAudio").hidden=true).catch(()=>H.toast("브라우저에서 음악 재생을 허용해주세요.",true));};
+function apply(s){settings=s.settings||{};if(s.current)show(s.current);else hide();}
+H.api("/api/state").then(apply).catch(()=>{});H.connect(apply,show);</script></body></html>
