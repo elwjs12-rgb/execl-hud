@@ -27,3 +27,20 @@ body.display{padding:0;margin:0;background:transparent;overflow:hidden}
 
 .audio-gate{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#090b18ee;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px}.audio-gate-box{max-width:520px;padding:28px;border:1px solid #8b8dbb;border-radius:18px;background:#17172a;box-shadow:0 12px 50px #0008}.audio-gate-box strong{font-size:clamp(22px,4vw,34px)}.audio-gate-box p{line-height:1.6;color:#ddd}.audio-gate-box button{border:0;border-radius:10px;padding:14px 24px;background:#f2b84b;color:#211405;font-weight:900;font-size:18px}.audio-gate-box button:disabled{opacity:.6}.audio-gate-box small{display:block;margin-top:12px;color:#c9c9d8}.audio-gate.gate-hidden{display:none}
 .audio-gate-box button:disabled{cursor:wait}.audio-status{max-width:90vw;margin-left:auto;margin-right:auto;overflow-wrap:anywhere}
+
+/* V5 leaderboard palette: each column has one consistent color. */
+.rank-table thead th:first-child{background:#17120d;color:#f5c66d}
+.rank-table thead th:nth-child(2){background:#17120d;color:#f5c66d}
+.rank-table thead th:last-child{background:#17120d;color:#fff}
+.rank-table tbody tr td:first-child{background:#F1A83B!important;color:#241406!important}
+.rank-table tbody tr td:nth-child(2){background:#A39488!important;color:#fff!important;text-shadow:0 1px 2px #33251c!important}
+.rank-table tbody tr.rank-1 td:nth-child(2){background:#BD7817!important;color:#fff!important}
+.rank-table tbody tr.rank-2 td:nth-child(2){background:#885F1B!important;color:#fff!important}
+.rank-table tbody tr.rank-3 td:nth-child(2){background:#80510F!important;color:#fff!important}
+.rank-table tbody tr td:last-child{background:#FEC665!important;color:#241406!important;text-align:right}
+.rank-table tbody tr td{background-image:none!important}
+.rank-table tbody tr.rank-group-end td{border-bottom:2px solid #17120d!important}
+.rank-table .score-cell.score-pop{animation:scoreBoing .78s cubic-bezier(.2,1.6,.4,1);color:#7b2600!important}
+.rank-table .score-cell.score-pop::after{content:'뾰옹!';position:absolute;right:4%;top:-.9em;font-size:.62em;color:#fff;background:#e35b19;border:1px solid #fff8;border-radius:999px;padding:.12em .45em;text-shadow:none;animation:boingTag .78s ease-out forwards;pointer-events:none}
+@keyframes scoreBoing{0%{transform:scale(1)}32%{transform:scale(1.22) translateY(-3px)}62%{transform:scale(.96)}100%{transform:scale(1)}}
+@keyframes boingTag{0%{opacity:0;transform:translateY(8px) scale(.65)}22%{opacity:1;transform:translateY(-5px) scale(1.1)}72%{opacity:1}100%{opacity:0;transform:translateY(-18px) scale(.9)}}
