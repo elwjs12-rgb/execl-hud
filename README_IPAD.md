@@ -1,28 +1,15 @@
-# 엑셀방송 HUD - 아이패드/아이폰 테스트 배포
+# Excel HUD v3 (iPad/iPhone test)
 
-이 프로젝트는 Node.js + Express + WebSocket 앱입니다. 아이패드에서 직접 서버를 실행하지 않고, 클라우드 서버에 올린 뒤 Safari로 접속하는 방식입니다.
+## GitHub upload
+Upload the contents of this folder to the repository root. The root must contain `server.js`, `package.json`, `render.yaml`, and `public/`.
 
-## 가장 간단한 테스트 배포 (Render)
+## Render
+Create a Web Service from the GitHub repository. Runtime Node, Build `npm install`, Start `npm start`, Free instance. Since a manual Web Service does not automatically apply `render.yaml` environment variables, add `HUD_KEY` yourself under Environment Variables if you want an access code. If set, enter the same value when prompted on each device. If left unset, no code is required (use only for private testing).
 
-1. 아이패드 Safari에서 GitHub에 로그인하고 새 저장소를 만듭니다.
-2. 이 ZIP을 아이패드의 파일 앱에서 압축 해제합니다.
-3. 압축 해제된 `hud` 폴더 안의 파일과 `render.yaml`을 GitHub 저장소 최상위에 업로드합니다. `package.json`, `server.js`, `public/`, `render.yaml`이 저장소 최상위에 있어야 합니다.
-4. Render에 가입/로그인한 뒤 New > Blueprint를 선택하고 해당 GitHub 저장소를 연결합니다.
-5. Render가 `render.yaml`을 읽어 서비스를 생성합니다. 환경변수 `HUD_KEY`는 자동 생성됩니다.
-6. 배포가 끝나면 Render가 제공한 `https://...onrender.com` 주소로 아이패드와 아이폰에서 접속합니다.
-7. 접속 코드 입력창이 뜨면 Render 대시보드의 서비스 > Environment에서 `HUD_KEY` 값을 확인해 입력합니다.
+## Pages
+- `/remote.html` admin remote
+- `/rank.html` leaderboard
+- `/alert.html` donation alert
 
-## 테스트 주소
-
-- 리모컨: `https://서비스주소/remote.html`
-- 순위표 화면: `https://서비스주소/rank.html`
-- 후원 알림 화면: `https://서비스주소/alert.html`
-
-아이패드에서 리모컨을 열고, 아이폰에서 같은 주소를 열어 동시 조작 테스트를 할 수 있습니다. OBS 출력은 이 주소를 OBS 브라우저 소스에 넣는 방식이지만, 현재 목표인 모바일 테스트에는 OBS가 필요하지 않습니다.
-
-## 테스트 한계 및 주의
-
-- Render 무료 서비스는 일정 시간 사용하지 않으면 잠들 수 있어 첫 접속이 느릴 수 있습니다.
-- 무료 인스턴스의 로컬 파일은 영구 저장소가 아닙니다. 재배포/재시작 시 순위표 데이터와 업로드한 GIF가 초기화될 수 있습니다. 이 버전은 기능 확인용 테스트에만 사용하세요.
-- 서비스 URL을 아는 사람은 페이지를 볼 수 있지만, 변경 API와 실시간 연결에는 `HUD_KEY`가 필요합니다. 접속 코드를 다른 사람에게 공유하지 마세요.
-- 실제 방송/상용 운영 전에는 영구 데이터베이스와 영구 파일 저장소, 더 세밀한 사용자 권한을 추가해야 합니다.
+## Limitations
+Render free instances may sleep and local files are ephemeral. BJ data and uploaded images may be lost after restart/redeploy. For reliable operation, attach persistent storage/database before production use.

@@ -1,77 +1,54 @@
-const express=require('express'),http=require('http'),path=require('path'),fs=require('fs');
+const express=require('express');
+const http=require('http');
+const path=require('path');
+const fs=require('fs');
+const crypto=require('crypto');
 const {WebSocketServer}=require('ws');
-const PORT=process.env.PORT||3000;
-const HUD_KEY=process.env.HUD_KEY||'';
-const UP=path.join(__dirname,'uploads'),FILE=path.join(__dirname,'data.json');
+const app=express(), server=http.createServer(app), wss=new WebSocketServer({noServer:true});
+const PORT=process.env.PORT||3000, KEY=process.env.HUD_KEY||'';
+const DATA=path.join(__dirname,'data.json'), UP=path.join(__dirname,'uploads');
 fs.mkdirSync(UP,{recursive:true});
-const uid=()=>Math.random().toString(36).slice(2,9);
-const defaults=()=>({
-  settings:{accent:'#7c9cff',unit:'원',duration:7,sigSize:132},
-  board:{title:'엑셀 방송 순위',show:true,showAmount:true,maxRows:10,rows:[
-    {id:uid(),grade:'회장',name:'이름1',amount:0},{id:uid(),grade:'사장',name:'이름2',amount:0},
-    {id:uid(),grade:'부장',name:'이름3',amount:0},{id:uid(),grade:'과장',name:'이름4',amount:0},
-    {id:uid(),grade:'사원',name:'이름5',amount:0}]},
-  sigs:[]
-});
-let state=defaults();
-try{const s=JSON.parse(fs.readFileSync(FILE,'utf8'));
-  state={settings:{...state.settings,...s.settings},board:{...state.board,...s.board},sigs:s.sigs||[]}}catch(e){}
+const id=()=>crypto.randomBytes(6).toString('hex');
+const initial=()=>({settings:{title:'엑셀 방송 순위',accent:'#7c9cff',unit:'원',duration:7,maxRows:20,sortMode:'amount'},bjs:[],teams:[],alerts:[],sigs:[]});
+let state=initial();
+try{const old=JSON.parse(fs.readFileSync(DATA,'utf8'));state={...state,...old,settings:{...state.settings,...old.settings},bjs:Array.isArray(old.bjs)?old.bjs:[],teams:Array.isArray(old.teams)?old.teams:[],alerts:Array.isArray(old.alerts)?old.alerts:[],sigs:Array.isArray(old.sigs)?old.sigs:[]};}catch{}
 let lastAlert=null;
-const save=()=>fs.writeFile(FILE,JSON.stringify(state),()=>{});
-
-const app=express();app.use(express.json({limit:'1mb'}));
-app.use('/api',(req,res,next)=>{if(HUD_KEY && req.get('x-hud-key')!==HUD_KEY)return res.status(401).json({error:'unauthorized'});next()});
-app.get('/health',(req,res)=>res.json({ok:true}));
+const persist=()=>{const tmp=DATA+'.tmp';fs.writeFile(tmp,JSON.stringify(state),e=>{if(!e)fs.rename(tmp,DATA,()=>{});});};
+const send=(ws,obj)=>{if(ws.readyState===1)ws.send(JSON.stringify(obj));};
+const broadcast=obj=>wss.clients.forEach(ws=>send(ws,obj));
+const push=()=>{persist();broadcast({type:'state',state});};
+const authorized=req=>!KEY||req.get('x-hud-key')===KEY;
+app.use(express.json({limit:'2mb'}));
 app.use('/uploads',express.static(UP));
 app.use(express.static(path.join(__dirname,'public')));
-const server=http.createServer(app);
-const wss=new WebSocketServer({noServer:true});
-server.on('upgrade',(req,socket,head)=>{
-  const url=new URL(req.url,'http://localhost');
-  if(url.pathname!=='/ws'){socket.destroy();return;}
-  if(HUD_KEY && url.searchParams.get('key')!==HUD_KEY){socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');socket.destroy();return;}
-  wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws,req));
+app.get('/health',(req,res)=>res.json({ok:true}));
+app.get('/api/state',(req,res)=>authorized(req)?res.json(state):res.status(401).json({error:'인증 코드가 올바르지 않습니다.'}));
+app.use('/api',(req,res,next)=>authorized(req)?next():res.status(401).json({error:'인증 코드가 올바르지 않습니다.'}));
+app.put('/api/state',(req,res)=>{
+ const b=req.body||{};
+ if(b.settings) state.settings={...state.settings,...b.settings};
+ if(Array.isArray(b.bjs)) state.bjs=b.bjs.slice(0,100).map(x=>({id:String(x.id||id()),name:String(x.name||'').slice(0,30),team:String(x.team||'').slice(0,30),grade:String(x.grade||'').slice(0,20),amount:Math.max(0,Number(x.amount)||0),avatar:String(x.avatar||'').startsWith('/uploads/')?x.avatar:''}));
+ if(Array.isArray(b.teams)) state.teams=[...new Set(b.teams.map(x=>String(x).trim().slice(0,30)).filter(Boolean))].slice(0,30);
+ push();res.json({ok:true,state});
 });
-const send=(ws,o)=>ws.readyState===1&&ws.send(JSON.stringify(o));
-const broadcast=o=>wss.clients.forEach(c=>send(c,o));
-const push=()=>{save();broadcast({type:'state',state})};
+app.post('/api/donation',(req,res)=>{
+ const b=req.body||{}, amount=Math.max(0,Number(b.amount)||0), name=String(b.name||'').trim().slice(0,30);
+ const ev={id:id(),name:name||'익명',amount,message:String(b.message||'').slice(0,180),sig:String(b.sig||'').startsWith('/uploads/')?b.sig:'',at:Date.now()};
+ lastAlert=ev;state.alerts.unshift(ev);state.alerts=state.alerts.slice(0,100);
+ if(b.addToBoard&&b.bjId){const bj=state.bjs.find(x=>x.id===b.bjId);if(bj)bj.amount+=amount;}
+ push();broadcast({type:'alert',event:ev});res.json({ok:true,event:ev});
+});
+app.post('/api/replay',(req,res)=>{if(lastAlert)broadcast({type:'alert',event:lastAlert});res.json({ok:true,hasAlert:!!lastAlert});});
+app.post('/api/alert/stop',(req,res)=>{broadcast({type:'alertstop'});res.json({ok:true});});
+const raw=express.raw({type:()=>true,limit:'12mb'});
+app.post('/api/upload',raw,(req,res)=>{
+ const type=(req.get('content-type')||'').split(';')[0].toLowerCase();
+ const ext={'image/gif':'gif','image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[type];
+ if(!ext||!req.body||!req.body.length)return res.status(400).json({error:'GIF, PNG, JPG, WEBP 파일만 지원합니다.'});
+ const filename=id()+'.'+ext;fs.writeFileSync(path.join(UP,filename),req.body);res.json({ok:true,url:'/uploads/'+filename});
+});
+app.post('/api/sig', (req,res)=>{const b=req.body||{};if(!String(b.url||'').startsWith('/uploads/'))return res.status(400).json({error:'업로드 파일 주소가 필요합니다.'});state.sigs.push({id:id(),name:String(b.name||'시그').slice(0,24),url:b.url});push();res.json({ok:true});});
+app.delete('/api/sig/:id',(req,res)=>{const i=state.sigs.findIndex(x=>x.id===req.params.id);if(i>=0){const [s]=state.sigs.splice(i,1);try{fs.unlinkSync(path.join(UP,path.basename(s.url)));}catch{}push();}res.json({ok:true});});
+server.on('upgrade',(req,socket,head)=>{const u=new URL(req.url,'http://localhost');if(u.pathname!='/ws'||(KEY&&u.searchParams.get('key')!==KEY)){socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');socket.destroy();return;}wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));});
 wss.on('connection',ws=>send(ws,{type:'state',state}));
-
-app.get('/api/state',(q,r)=>r.json(state));
-
-app.post('/api/board',(q,r)=>{const b=q.body||{};
-  state.board={title:String(b.title??'').slice(0,40),show:!!b.show,showAmount:!!b.showAmount,
-    maxRows:Math.min(20,Math.max(1,+b.maxRows||10)),
-    rows:(Array.isArray(b.rows)?b.rows:[]).slice(0,50).map(x=>({id:String(x.id||uid()),
-      grade:String(x.grade||'').slice(0,12),name:String(x.name||'').slice(0,20),amount:Math.max(0,Number(x.amount)||0)}))};
-  push();r.json({ok:1})});
-
-app.post('/api/settings',(q,r)=>{const b=q.body||{},s=state.settings;
-  if(/^#[0-9a-f]{3,6}$/i.test(b.accent))s.accent=b.accent;
-  if(typeof b.unit==='string')s.unit=b.unit.slice(0,6);
-  if(b.duration)s.duration=Math.min(30,Math.max(2,+b.duration));
-  if(b.sigSize)s.sigSize=Math.min(300,Math.max(60,+b.sigSize));
-  push();r.json({ok:1})});
-
-const EXT={'image/gif':'gif','image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
-app.post('/api/sig',express.raw({type:()=>true,limit:'30mb'}),(q,r)=>{
-  const ext=EXT[(q.headers['content-type']||'').split(';')[0]];
-  if(!ext||!q.body||!q.body.length)return r.status(400).json({error:'image only'});
-  const id=uid();fs.writeFileSync(path.join(UP,id+'.'+ext),q.body);
-  state.sigs.push({id,name:String(q.query.name||'시그').slice(0,20),url:`/uploads/${id}.${ext}`});
-  push();r.json({ok:1})});
-app.delete('/api/sig/:id',(q,r)=>{const i=state.sigs.findIndex(s=>s.id===q.params.id);
-  if(i>=0){const [s]=state.sigs.splice(i,1);fs.unlink(path.join(UP,path.basename(s.url)),()=>{});push()}r.json({ok:1})});
-
-app.post('/api/alert',(q,r)=>{const b=q.body||{};
-  const ev={sig:String(b.sig||'').startsWith('/uploads/')?b.sig:'',name:String(b.name||'').slice(0,30),
-    amount:Math.max(0,Number(b.amount)||0),message:String(b.message||'').slice(0,200),at:Date.now()};
-  lastAlert=ev;broadcast({type:'alert',ev});
-  let matched=false;
-  if(b.addToBoard&&ev.name.trim()){const row=state.board.rows.find(x=>x.name.trim()===ev.name.trim());
-    if(row){row.amount+=ev.amount;matched=true;setTimeout(push,1300)}}
-  r.json({ok:1,matched})});
-app.post('/api/replay',(q,r)=>{if(lastAlert)broadcast({type:'alert',ev:lastAlert});r.json({ok:1})});
-app.post('/api/alert/stop',(q,r)=>{broadcast({type:'alertstop'});r.json({ok:1})});
-
-server.listen(PORT,()=>console.log(`\n✅ HUD 실행 중\n리모컨: http://localhost:${PORT}/remote.html\n순위표: http://localhost:${PORT}/rank.html\n알림:   http://localhost:${PORT}/alert.html\n`));
+server.listen(PORT,()=>console.log('Excel HUD listening on '+PORT));
