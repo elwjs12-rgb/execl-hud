@@ -508,6 +508,41 @@ app.post('/api/donation', (req, res) => {
   const bj = state.bjs.find(x => x.id === b.bjId);
   const sig = state.sigs.find(x => x.id === b.sigId);
 
+  // 지목 스트리머와 추가 참여 스트리머를 합쳐 중복 제거
+  const splitIds = Array.isArray(b.splitBjIds)
+    ? b.splitBjIds.map(x => String(x))
+    : [];
+
+  const participantIds = bj && b.addToBoard
+    ? [...new Set([bj.id, ...splitIds])]
+    : [];
+
+  // 존재하는 스트리머인지 확인
+  const participants = participantIds.map(pid =>
+    state.bjs.find(x => x.id === pid)
+  );
+
+  if (participants.some(x => !x)) {
+    return res.status(400).json({
+      error: '참여 스트리머 정보를 찾을 수 없습니다. 새로고침 후 다시 시도하세요.'
+    });
+  }
+
+  // 정수 점수 분배: 나머지는 지목 스트리머에게 배정
+  const splitAmounts = {};
+
+  if (participants.length > 0) {
+    const each = Math.floor(amount / participants.length);
+    const remainder = amount - each * participants.length;
+
+    participants.forEach((person, index) => {
+      const share = each + (index === 0 ? remainder : 0);
+
+      person.amount = (Number(person.amount) || 0) + share;
+      splitAmounts[person.id] = share;
+    });
+  }
+
   const ev = {
     id: id(),
     name: name || '익명',
@@ -517,15 +552,21 @@ app.post('/api/donation', (req, res) => {
     audio: sig?.audioUrl || '',
     sigName: sig?.name || '',
     bjId: bj?.id || '',
-    targetName: bj?.name || '미지정',
+    targetName: participants.length
+      ? participants.map(x => x.name).join(' + ')
+      : '미지정',
+    splitParticipants: participants.map(x => ({
+      id: x.id,
+      name: x.name,
+      amount: splitAmounts[x.id]
+    })),
+    splitAmounts,
     enqueuedAt: Date.now()
   };
 
   lastAlert = ev;
   state.alerts.unshift(ev);
   state.alerts = state.alerts.slice(0, 100);
-
-  if (bj && b.addToBoard) bj.amount += amount;
 
   if (state.current || state.paused) {
     state.queue.push(ev);
