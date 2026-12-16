@@ -688,19 +688,10 @@ app.post('/api/sig-hunter/roll', (req, res) => {
     }
 
     const count = state.sigHunter.count;
-    const picked = [];
-    while (picked.length < count && pool.length) {
-      picked.push(pool.shift());
-      if (!pool.length && picked.length < count) {
-        const refill = [...state.sigs];
-        for (let i = refill.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [refill[i], refill[j]] = [refill[j], refill[i]];
-        }
-        pool.push(...refill);
-      }
-    }
+    const picked = pool.slice(0, Math.min(count, pool.length));
 
+    // 한 번의 추첨에서 같은 시그를 중복 배치하지 않는다.
+    // 표시 칸이 등록된 시그보다 많으면 나머지 칸은 비워 둔다.
     state.sigHunter.tiles = Array.from({ length: count }, (_, i) => ({
       sigId: picked[i]?.id || '',
       soldOut: false
