@@ -107,6 +107,8 @@ function normalizeState(raw) {
     history: Array.isArray(old.history) ? old.history : [],
     sigHunter: {
       count: Math.max(1, Math.min(20, Number(old.sigHunter?.count) || 10)),
+      rows: Math.max(1, Math.min(20, Number(old.sigHunter?.rows) || 2, Math.floor(20 / Math.max(1, Math.min(20, Number(old.sigHunter?.columns) || 5))))),
+      columns: Math.max(1, Math.min(20, Number(old.sigHunter?.columns) || 5)),
       borderColor: /^#[0-9a-fA-F]{6}$/.test(old.sigHunter?.borderColor || '') ? old.sigHunter.borderColor : '#7aa7ff',
       borderWidth: Math.max(1, Math.min(12, Number(old.sigHunter?.borderWidth) || 3)),
       gap: Math.max(0, Math.min(24, Number(old.sigHunter?.gap) || 6)),
@@ -655,6 +657,8 @@ app.put('/api/sig-hunter', (req, res) => {
   state.sigHunter = {
     ...state.sigHunter,
     count,
+    rows: Math.max(1, Math.min(20, Number(body.rows) || state.sigHunter.rows || 2, Math.floor(20 / Math.max(1, Math.min(20, Number(body.columns) || state.sigHunter.columns || 5))))),
+    columns: Math.max(1, Math.min(20, Number(body.columns) || state.sigHunter.columns || 5)),
     borderColor: /^#[0-9a-fA-F]{6}$/.test(body.borderColor || '') ? body.borderColor : state.sigHunter.borderColor,
     borderWidth: Math.max(1, Math.min(12, Number(body.borderWidth) || 3)),
     gap: Math.max(0, Math.min(24, Number(body.gap) || 0)),
@@ -668,37 +672,64 @@ app.put('/api/sig-hunter', (req, res) => {
   res.json({ ok: true, state });
 });
 
+app.post('/api/sig-hunter/sold', (req, res) => {
+  const index = Number(req.body?.index);
+  if (!Number.isInteger(index) || index < 0 || index >= state.sigHunter.count) {
+    return res.status(400).json({ error: '올바르지 않은 시그 칸입니다.' });
+  }
+  const tiles = Array.from({ length: state.sigHunter.count }, (_, i) => ({
+    ...(state.sigHunter.tiles?.[i] || { sigId: '', soldOut: false })
+  }));
+  tiles[index].soldOut = !!req.body?.soldOut;
+  state.sigHunter.tiles = tiles;
+  push();
+  res.json({ ok: true, state });
+});
+
 app.post('/api/sig-hunter/roll', (req, res) => {
   if (state.sigHunter.rolling) {
-    return res.status(409).json({ error: '이미 랜덤 추첨이 진행 중입니다.' });
+    return res.status(409).json({ error: '이미 공개 연출이 진행 중입니다.' });
   }
   if (!state.sigs.length) {
-    return res.status(400).json({ error: '랜덤으로 배치할 등록 시그가 없습니다.' });
+    return res.status(400).json({ error: '먼저 관리자에서 시그를 등록해 주세요.' });
   }
 
-  state.sigHunter.rolling = true;
-  push();
-  res.json({ ok: true, state, duration: 2600 });
+  const mode = req.body?.mode === 'preset' ? 'preset' : 'random';
+  const count = state.sigHunter.count;
+  let finalTiles;
 
-  setTimeout(() => {
+  if (mode === 'preset') {
+    const requested = Array.isArray(req.body?.tiles) ? req.body.tiles : [];
+    const validIds = new Set(state.sigs.map(sig => String(sig.id)));
+    const chosen = requested.slice(0, count).map(t => String(t?.sigId || ''));
+    const seen = new Set();
+    finalTiles = Array.from({ length: count }, (_, i) => {
+      const sigId = chosen[i] || '';
+      if (!sigId || !validIds.has(sigId) || seen.has(sigId)) return { sigId: '', soldOut: false };
+      seen.add(sigId);
+      return { sigId, soldOut: false };
+    });
+  } else {
     const pool = [...state.sigs];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-
-    const count = state.sigHunter.count;
     const picked = pool.slice(0, Math.min(count, pool.length));
-
-    // 한 번의 추첨에서 같은 시그를 중복 배치하지 않는다.
-    // 표시 칸이 등록된 시그보다 많으면 나머지 칸은 비워 둔다.
-    state.sigHunter.tiles = Array.from({ length: count }, (_, i) => ({
-      sigId: picked[i]?.id || '',
-      soldOut: false
+    finalTiles = Array.from({ length: count }, (_, i) => ({
+      sigId: picked[i]?.id || '', soldOut: false
     }));
+  }
+
+  state.sigHunter.rolling = true;
+  push();
+  res.json({ ok: true, state, duration: 2200 });
+
+  setTimeout(() => {
+    state.sigHunter.tiles = finalTiles;
     state.sigHunter.rolling = false;
     push();
-  }, 2600);
+  }, 2200);
 });
 
 // ==============================
