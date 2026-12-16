@@ -1,1 +1,341 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>다음 시그</title><link rel="stylesheet" href="/stage.css"></head><body><main class="stage"><div class="eyebrow">UP NEXT</div><section id="card" class="stage-card empty"><div class="art" id="art"></div><div class="sig" id="sig">대기 중인 시그가 없습니다</div><div class="person" id="person"></div><div class="target" id="target"></div><div class="amount" id="amount"></div><div class="wait" id="wait"></div></section></main><script src="/common.js"></script><script>const H=HUD;H.askKey();let last="";function render(s){const e=(s.queue||[])[0];if(!e){last="";H.$("#card").classList.add("empty");H.$("#art").innerHTML="";H.$("#sig").textContent="대기 중인 시그가 없습니다";["person","target","amount","wait"].forEach(x=>H.$("#"+x).textContent="");return;}if(last===e.id)return;last=e.id;H.$("#card").classList.remove("empty");H.$("#art").innerHTML="";if(e.sig){const im=document.createElement("img");im.src=e.sig;H.$("#art").append(im);}H.$("#sig").textContent=e.sigName||"일반 후원";H.$("#person").textContent=(e.name||"익명")+"님";H.$("#target").textContent="대상 · "+(e.targetName||"미지정");H.$("#amount").textContent=H.money(e.amount)+"점";const m=Math.max(0,Math.floor((Date.now()-(e.enqueuedAt||Date.now()))/60000));H.$("#wait").textContent=m?`대기 ${m}분 · 알림 표시 [${m}분전]`:"다음 순서";}H.api("/api/state").then(render);H.connect(render);</script></body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>다음 시그</title>
+
+<link rel="stylesheet" href="/stage.css">
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #080808;
+  color: #fff;
+  font-family: Arial, "Noto Sans KR", sans-serif;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 실제 방송 화면: 16:9 */
+.stage {
+  position: relative;
+  width: min(100vw, 177.7778vh);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 35%, #252019 0%, #111 48%, #080808 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4% 7%;
+}
+
+/* 상단 제목 */
+.eyebrow {
+  position: absolute;
+  top: 6%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: #d6a64f;
+  font-size: clamp(12px, 1.3vw, 25px);
+  font-weight: 800;
+  letter-spacing: .35em;
+}
+
+/* 남은 시그 개수 */
+.queue-count {
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  padding: .65em 1.2em;
+  border: 1px solid rgba(220,174,91,.5);
+  border-radius: 999px;
+  color: #f4c875;
+  background: rgba(0,0,0,.4);
+  font-size: clamp(12px, 1.1vw, 21px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stage-card {
+  width: 100%;
+  height: 76%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 1.4%;
+}
+
+.stage-card.empty {
+  opacity: .75;
+}
+
+/* 시그 이미지 */
+.art {
+  width: 34%;
+  height: 42%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* 시그 이름 */
+.sig {
+  color: #f3c66f;
+  font-size: clamp(23px, 3.1vw, 60px);
+  font-weight: 900;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+
+/* 후원자 */
+.person {
+  margin-top: .5%;
+  font-size: clamp(17px, 2vw, 38px);
+  font-weight: 800;
+}
+
+/* 대상 */
+.target {
+  color: #c8c1b5;
+  font-size: clamp(13px, 1.4vw, 27px);
+}
+
+/* 금액 */
+.amount {
+  color: #ffd36e;
+  font-size: clamp(22px, 2.6vw, 50px);
+  font-weight: 900;
+}
+
+/* 대기 시간 */
+.wait {
+  color: #b5a58a;
+  font-size: clamp(12px, 1.15vw, 22px);
+}
+
+/* 후원 메시지 */
+.message-box {
+  width: 82%;
+  min-height: 9%;
+  max-height: 16%;
+  margin-top: 1.5%;
+  padding: 1.1% 2.5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgba(220,174,91,.3);
+  border-radius: 12px;
+  background: rgba(0,0,0,.35);
+}
+
+.message {
+  width: 100%;
+  color: #fff;
+  font-size: clamp(13px, 1.5vw, 29px);
+  line-height: 1.45;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.empty .art,
+.empty .person,
+.empty .target,
+.empty .amount,
+.empty .wait,
+.empty .message-box {
+  display: none;
+}
+
+.empty .sig {
+  color: #aaa;
+  font-size: clamp(20px, 2.3vw, 44px);
+}
+
+/* 화면 비율이 다른 모니터에서는 16:9 유지 */
+@media (max-aspect-ratio: 16/9) {
+  .stage {
+    width: 100vw;
+    height: auto;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<main class="stage">
+
+  <div class="eyebrow">UP NEXT</div>
+
+  <div class="queue-count" id="queueCount">
+    남은 시그 0개
+  </div>
+
+  <section id="card" class="stage-card empty">
+
+    <div class="art" id="art"></div>
+
+    <div class="sig" id="sig">
+      대기 중인 시그가 없습니다
+    </div>
+
+    <div class="person" id="person"></div>
+
+    <div class="target" id="target"></div>
+
+    <div class="amount" id="amount"></div>
+
+    <div class="wait" id="wait"></div>
+
+    <div class="message-box">
+      <div class="message" id="message"></div>
+    </div>
+
+  </section>
+
+</main>
+
+<script src="/common.js"></script>
+
+<script>
+const H = HUD;
+
+H.askKey();
+
+let lastId = "";
+
+/* 다음 시그 화면 */
+function render(s) {
+  const queue = Array.isArray(s.queue) ? s.queue : [];
+  const e = queue[0];
+
+  // 남은 시그 개수: 현재 대기열 전체
+  H.$("#queueCount").textContent =
+    "남은 시그 " + queue.length + "개";
+
+  // 대기열이 비어 있는 경우
+  if (!e) {
+    lastId = "";
+
+    H.$("#card").classList.add("empty");
+    H.$("#art").innerHTML = "";
+
+    H.$("#sig").textContent =
+      "대기 중인 시그가 없습니다";
+
+    [
+      "person",
+      "target",
+      "amount",
+      "wait",
+      "message"
+    ].forEach(x => {
+      H.$("#" + x).textContent = "";
+    });
+
+    return;
+  }
+
+  H.$("#card").classList.remove("empty");
+
+  // 다른 시그로 바뀐 경우에만 이미지 교체
+  if (lastId !== e.id) {
+    lastId = e.id;
+
+    H.$("#art").innerHTML = "";
+
+    if (e.sig) {
+      const im = document.createElement("img");
+      im.src = e.sig;
+      im.alt = e.sigName || "시그 이미지";
+
+      H.$("#art").append(im);
+    }
+  }
+
+  // 시그 정보
+  H.$("#sig").textContent =
+    e.sigName || "일반 후원";
+
+  H.$("#person").textContent =
+    (e.name || "익명") + "님";
+
+  H.$("#target").textContent =
+    "대상 · " + (e.targetName || "미지정");
+
+  H.$("#amount").textContent =
+    H.money(e.amount) + "점";
+
+  // 대기 시간
+  const minutes = Math.max(
+    0,
+    Math.floor(
+      (Date.now() - (e.enqueuedAt || Date.now())) / 60000
+    )
+  );
+
+  H.$("#wait").textContent =
+    minutes
+      ? `대기 ${minutes}분 · 알림 표시 [${minutes}분전]`
+      : "다음 순서";
+
+  // 후원 메시지
+  H.$("#message").textContent =
+    e.message
+      ? e.message
+      : "등록된 메시지가 없습니다.";
+}
+
+// 최초 상태 불러오기
+H.api("/api/state")
+  .then(render)
+  .catch(err => console.error("다음 시그 불러오기 실패:", err));
+
+// 실시간 상태 갱신
+H.connect(render);
+
+// 대기 시간 표시 갱신
+setInterval(() => {
+  if (lastId) {
+    H.api("/api/state")
+      .then(render)
+      .catch(() => {});
+  }
+}, 30000);
+
+</script>
+
+</body>
+</html>
