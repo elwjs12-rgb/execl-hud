@@ -6,34 +6,28 @@
 <title>시그헌터</title>
 <link rel="stylesheet" href="/base.css">
 <style>
-body{padding:18px}
-.hunter-wrap{max-width:1600px;margin:auto}
-.hunter-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.hunter-head h1{font-size:clamp(22px,3vw,38px);margin:0}
-.hunter-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--hunter-gap,6px)}
-.hunter-tile{position:relative;aspect-ratio:16/9;min-width:0;overflow:hidden;border:var(--hunter-border,3px) solid var(--hunter-color,#7aa7ff);border-radius:var(--hunter-radius,8px);background:var(--hunter-bg,#171b28);box-shadow:0 0 12px color-mix(in srgb,var(--hunter-color,#7aa7ff) 38%,transparent);isolation:isolate}
-.hunter-tile img{width:100%;height:100%;display:block;object-fit:cover;transition:filter .25s,transform .35s}
-.hunter-empty{height:100%;display:grid;place-items:center;color:#8791a5;font-weight:800;font-size:clamp(12px,2vw,22px)}
-.hunter-name{position:absolute;left:0;right:0;bottom:0;padding:7px 9px;background:linear-gradient(transparent,rgba(0,0,0,.88));font-size:clamp(11px,1.5vw,19px);font-weight:900;text-shadow:0 2px 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sold-overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(30,0,5,.42);opacity:0;pointer-events:none}
-.sold-overlay span{display:block;padding:5px 15px;border:4px solid #ff273d;color:#ff273d;font-size:clamp(17px,3.3vw,46px);font-weight:1000;letter-spacing:.08em;transform:rotate(-10deg);text-shadow:0 2px 5px #000;box-shadow:0 0 12px #ff273d;background:rgba(15,0,0,.42)}
-.hunter-tile.sold{animation:soldPop .55s cubic-bezier(.2,.8,.2,1)}
+html,body{width:100%;height:100%;min-height:0;margin:0;padding:0;background:transparent!important;overflow:hidden}
+.hunter-wrap{width:100%;height:100%;margin:0;padding:0}
+.hunter-grid{width:100%;height:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-content:start;gap:var(--hunter-gap,6px)}
+.hunter-tile{position:relative;aspect-ratio:16/9;min-width:0;overflow:hidden;border:var(--hunter-border,3px) solid var(--hunter-color,#7aa7ff);border-radius:var(--hunter-radius,8px);background:var(--hunter-bg,transparent);box-shadow:0 2px 10px color-mix(in srgb,var(--hunter-color,#7aa7ff) 24%,transparent);isolation:isolate;transform:translateZ(0)}
+.hunter-tile img{width:100%;height:100%;display:block;object-fit:cover;transition:filter .35s ease,transform .55s cubic-bezier(.2,.7,.2,1),opacity .25s ease}
+.hunter-empty{height:100%;display:grid;place-items:center;color:rgba(255,255,255,.42);font-weight:700;font-size:clamp(12px,1.5vw,20px)}
+.hunter-name{position:absolute;left:0;right:0;bottom:0;padding:7px 9px;background:linear-gradient(transparent,rgba(0,0,0,.76));font-size:clamp(11px,1.25vw,18px);font-weight:800;text-shadow:0 1px 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sold-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,18,.16);opacity:0;pointer-events:none;transition:opacity .28s ease}
+.sold-overlay span{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;max-width:82%;padding:.34em .72em;border:2px solid #ff5267;border-radius:5px;color:#fff;font-size:clamp(10px,1.45vw,22px);line-height:1;font-weight:900;letter-spacing:.12em;transform:rotate(-7deg) scale(.88);text-shadow:0 1px 5px #5a0010;background:rgba(174,20,43,.82);box-shadow:0 3px 14px rgba(0,0,0,.3);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
 .hunter-tile.sold .sold-overlay{opacity:1}
-.hunter-tile.sold img{filter:grayscale(.75) brightness(.55)}
-.hunter-tile.rolling{animation:rollShake .16s linear infinite}
-.hunter-tile.rolling img{filter:blur(1px) brightness(1.2);transform:scale(1.07)}
-@keyframes soldPop{0%{transform:scale(1);filter:brightness(1)}35%{transform:scale(1.07);filter:brightness(1.8)}70%{transform:scale(.97)}100%{transform:scale(1)}}
-@keyframes rollShake{0%{transform:translateY(-2px)}50%{transform:translateY(2px)}100%{transform:translateY(-2px)}}
+.hunter-tile.sold .sold-overlay span{transform:rotate(-7deg) scale(1)}
+.hunter-tile.sold img{filter:grayscale(.72) brightness(.58)}
+.hunter-tile.sold{animation:soldPop .42s ease-out}
+.hunter-tile.rolling img{animation:rollFade .32s ease-in-out;filter:saturate(1.12);transform:scale(1.025)}
+@keyframes soldPop{0%{transform:scale(1)}45%{transform:scale(1.035)}100%{transform:scale(1)}}
+@keyframes rollFade{0%{opacity:.55;transform:scale(1.015)}100%{opacity:1;transform:scale(1.025)}}
 @media(max-width:760px){.hunter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:440px){body{padding:9px}.hunter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}}
+@media(max-width:440px){.hunter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}}
 </style>
 </head>
 <body>
 <main class="hunter-wrap">
-  <div class="hunter-head">
-    <h1>시그헌터</h1>
-    <span class="pill" id="hunterStatus">연결 중</span>
-  </div>
   <div class="hunter-grid" id="hunterGrid"></div>
 </main>
 <script src="/common.js"></script>
@@ -42,6 +36,14 @@ const H=HUD;
 let state={sigs:[],sigHunter:{count:10,tiles:[]}};
 let rollTimer=null;
 let rollTick=0;
+function shuffle(list){
+  const a=[...list];
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
 function render(){
   const cfg=state.sigHunter||{};
   const count=Math.max(1,Math.min(20,Number(cfg.count)||10));
@@ -52,21 +54,21 @@ function render(){
   root.style.setProperty('--hunter-border',(Number(cfg.borderWidth)||3)+'px');
   root.style.setProperty('--hunter-gap',(Number(cfg.gap)||0)+'px');
   root.style.setProperty('--hunter-radius',(Number(cfg.radius)||0)+'px');
-  root.style.setProperty('--hunter-bg',cfg.tileBackground||'#171b28');
+  root.style.setProperty('--hunter-bg',cfg.tileBackground||'transparent');
+  const rolling=!!cfg.rolling;
+  const rollingPool=rolling?shuffle(state.sigs||[]):[];
   root.innerHTML=tiles.map((tile,i)=>{
     const sig=sigById.get(String(tile.sigId));
-    const rolling=!!cfg.rolling;
-    const shown=rolling&&state.sigs.length?state.sigs[(i*7+rollTick)%state.sigs.length]:sig;
+    const shown=rolling?(rollingPool[i]||null):sig;
     return `<article class="hunter-tile ${tile.soldOut?'sold':''} ${rolling?'rolling':''}">
-      ${shown?.url?`<img src="${H.esc(shown.url)}" alt="">`:`<div class="hunter-empty">${sig?'이미지 없음':'시그 미선택'}</div>`}
-      <div class="hunter-name">${H.esc(shown?.name||'')}</div>
+      ${shown?.url?`<img src="${H.esc(shown.url)}" alt="">`:`<div class="hunter-empty"></div>`}
+      ${shown?.name?`<div class="hunter-name">${H.esc(shown.name)}</div>`:''}
       <div class="sold-overlay"><span>SOLD OUT</span></div>
     </article>`;
   }).join('');
-  H.$('#hunterStatus').textContent=cfg.rolling?'랜덤 추첨 중':'실시간 연결됨';
-  if(cfg.rolling&&!rollTimer){
-    rollTimer=setInterval(()=>{rollTick++;render();},95);
-  }else if(!cfg.rolling&&rollTimer){
+  if(rolling&&!rollTimer){
+    rollTimer=setInterval(()=>render(),190);
+  }else if(!rolling&&rollTimer){
     clearInterval(rollTimer);rollTimer=null;
   }
 }

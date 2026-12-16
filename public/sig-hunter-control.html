@@ -147,7 +147,15 @@ function load(s){
   drawEditors();
 }
 $('#count').addEventListener('change',drawEditors);
-$('#tileEditor').addEventListener('change',drawPreview);
+$('#tileEditor').addEventListener('change',e=>{
+  drawPreview();
+  const target=e.target;
+  if(target.matches('[data-sold], [data-sig]')){
+    save(currentTiles(),target.matches('[data-sold]')
+      ?'품절 상태를 즉시 반영했습니다.'
+      :'시그 변경사항을 즉시 반영했습니다.');
+  }
+});
 ['borderColor','tileBackground'].forEach(id=>$('#'+id).addEventListener('input',()=>{
   $('#'+id+'Text').textContent=$('#'+id).value;drawPreview();
 }));
