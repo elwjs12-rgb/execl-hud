@@ -56,6 +56,20 @@
 @media(max-width:420px) {
   .preset-member-grid { grid-template-columns:1fr; }
 }
+#embeddedView { width:100%; }
+#embeddedView[hidden] { display:none !important; }
+#viewFrame {
+  display:block;
+  width:100%;
+  height:calc(100vh - 190px);
+  min-height:650px;
+  border:1px solid #2a3245;
+  border-radius:14px;
+  background:#090b12;
+}
+@media(max-width:760px) {
+  #viewFrame { height:calc(100vh - 160px); min-height:620px; border-radius:12px; }
+}
 </style>
 </head>
 
@@ -76,18 +90,22 @@
   </div>
 </header>
 
-<nav class="tabs">
-  <a class="active" href="/">관리자</a>
-  <a href="/rank.html" target="_blank">순위표</a>
-  <a href="/alert.html" target="_blank">알림 화면</a>
-  <a href="/current.html" target="_blank">현재 시그</a>
-  <a href="/next.html" target="_blank">다음 시그</a>
-  <a href="/remote.html" target="_blank">리모컨</a>
-  <a href="/sig-hunter.html" target="_blank">시그헌터</a>
-  <a href="/sig-hunter-control.html" target="_blank">시그헌터 컨트롤</a>
+<nav class="tabs" id="mainTabs">
+  <a class="active" href="#admin" data-view="admin">관리자</a>
+  <a href="#remote" data-view="remote">리모컨</a>
+  <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 컨트롤</a>
+  <a href="#rank" data-view="rank">순위표</a>
+  <a href="#alert" data-view="alert">알림화면</a>
+  <a href="#current" data-view="current">현재시그</a>
+  <a href="#next" data-view="next">다음시그</a>
+  <a href="#sig-hunter" data-view="sig-hunter">시그헌터</a>
 </nav>
 
-<section class="grid">
+<section id="embeddedView" hidden>
+  <iframe id="viewFrame" title="HUD 화면" src="about:blank" loading="eager"></iframe>
+</section>
+
+<section class="grid" id="adminView">
 
 <!-- 전체 스트리머 보관함 -->
 <div class="panel full">
@@ -1013,6 +1031,48 @@ H.$("#sigList").onclick=async e=>{
     H.toast(err.message,true);
   }
 };
+</script>
+
+<script>
+(()=>{
+  const tabs=document.querySelectorAll('#mainTabs [data-view]');
+  const admin=document.getElementById('adminView');
+  const embedded=document.getElementById('embeddedView');
+  const frame=document.getElementById('viewFrame');
+  const pages={
+    remote:'/remote.html',
+    'sig-hunter-control':'/sig-hunter-control.html',
+    rank:'/rank.html',
+    alert:'/alert.html',
+    current:'/current.html',
+    next:'/next.html',
+    'sig-hunter':'/sig-hunter.html'
+  };
+  let current='admin';
+  function show(view,updateHash=true){
+    if(!['admin',...Object.keys(pages)].includes(view)) view='admin';
+    current=view;
+    tabs.forEach(a=>a.classList.toggle('active',a.dataset.view===view));
+    const isAdmin=view==='admin';
+    admin.hidden=!isAdmin;
+    embedded.hidden=isAdmin;
+    if(!isAdmin){
+      const src=pages[view];
+      if(frame.getAttribute('src')!==src) frame.setAttribute('src',src);
+    }
+    if(updateHash && location.hash!=='#'+view){
+      history.replaceState(null,'','#'+view);
+    }
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  tabs.forEach(a=>a.addEventListener('click',e=>{
+    e.preventDefault();
+    show(a.dataset.view);
+  }));
+  window.addEventListener('hashchange',()=>show(location.hash.slice(1)||'admin',false));
+  const initial=location.hash.slice(1)||'admin';
+  show(initial,false);
+})();
 </script>
 
 </body>
