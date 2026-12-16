@@ -1,105 +1,905 @@
+
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Excel HUD 관리자</title><link rel="stylesheet" href="/base.css"></head>
-<body><main class="app">
-<header class="topbar"><div class="brand"><div class="brand-mark">E</div><div><h1>EXCEL HUD <span class="pill">ADMIN</span></h1><p>스트리머 · 순위 · 시그 관리</p></div></div><div class="status"><i class="dot" id="connDot"></i><span id="connText">연결 확인 중</span></div></header>
-<nav class="tabs"><a class="active" href="/">관리자</a><a href="/rank.html" target="_blank">순위표</a><a href="/alert.html" target="_blank">알림 화면</a><a href="/current.html" target="_blank">현재 시그</a><a href="/next.html" target="_blank">다음 시그</a><a href="/remote.html" target="_blank">리모컨</a></nav>
-<section class="grid">
-<div class="panel">
- <div class="panel-head"><h2>스트리머 관리</h2><span class="pill" id="bjCount">0명</span></div>
- <form id="bjForm" class="stack"><input type="hidden" id="bjId">
-  <div class="field-grid"><label>스트리머 이름<input id="bjName" maxlength="30" placeholder="예: 부장 도리" required></label><label>현재 점수<input id="bjAmount" type="number" min="0" step="1" value="0" required></label></div>
-  <div class="actions"><button type="submit" id="bjSubmit">스트리머 추가</button><button type="button" class="secondary" id="bjReset">초기화</button></div>
- </form>
- <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>스트리머</th><th style="text-align:right">점수</th><th>고정 위치</th><th>관리</th></tr></thead><tbody id="bjRows"><tr><td colspan="4" class="empty">불러오는 중...</td></tr></tbody></table></div>
-</div>
-<div class="panel">
- <div class="panel-head"><h2>점수 / 순위 조정</h2></div>
- <div class="stack">
-  <label>순위표 제목<input id="title" value="실시간 순위표"></label>
-  <div class="field-grid"><label>표시 인원<input id="maxRows" type="number" min="1" max="100" value="15"></label><label>점수 단위<input id="unit" value="점" maxlength="8"></label></div>
-  <label>정렬 방식<select id="sortMode"><option value="amount">점수 높은 순 자동 정렬</option><option value="manual">수동 순서</option></select></label>
-  <button id="saveSettings">순위표 설정 저장</button>
-  <p class="hint">상단·하단 고정 스트리머는 점수와 관계없이 지정한 위치에 표시됩니다. 일반 스트리머는 자동 점수순 또는 수동 순서를 따릅니다.</p>
- </div>
-</div>
-<div class="panel full">
- <div class="panel-head"><h2>스트리머 프리셋</h2><span class="pill" id="presetCount">0개</span></div>
- <div class="stack">
-  <label>프리셋 이름<input id="presetName" maxlength="30" placeholder="예: 월수토팀"></label>
-  <label>저장된 프리셋<select id="presetSelect"><option value="">프리셋 선택</option></select></label>
-  <p class="hint">아래 체크한 스트리머 구성을 프리셋으로 저장합니다. 프리셋을 불러오면 현재 스트리머 목록이 선택한 구성으로 교체됩니다. 기존 스트리머의 점수는 유지되고 새 스트리머는 0점으로 추가됩니다.</p>
-  <div id="presetMembers" class="stack"><p class="empty">스트리머를 먼저 추가하세요.</p></div>
-  <div class="actions" style="flex-wrap:wrap">
-   <button type="button" id="presetCreate">새 프리셋 저장</button>
-   <button type="button" class="secondary" id="presetUpdate">선택 프리셋 수정 저장</button>
-   <button type="button" class="secondary" id="presetLoad">불러오기 (목록 교체)</button>
-   <button type="button" class="danger" id="presetDelete">프리셋 삭제</button>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Excel HUD 관리자</title>
+<link rel="stylesheet" href="/base.css">
+
+<style>
+/* 프리셋 스트리머 선택 디자인 */
+.preset-member-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px !important;
+  width: 100%;
+  align-items: stretch;
+}
+
+.preset-member-card {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  margin: 0 !important;
+  padding: 10px 13px !important;
+  border: 1px solid rgba(160,160,160,.25);
+  border-radius: 10px;
+  background: rgba(150,150,150,.06);
+  text-align: left !important;
+  cursor: pointer;
+}
+
+.preset-member-card:has(input:checked) {
+  border-color: #d99a35;
+  background: rgba(217,154,53,.10);
+}
+
+.preset-member-card input[type="checkbox"] {
+  appearance: auto !important;
+  -webkit-appearance: checkbox !important;
+  flex: 0 0 18px !important;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px;
+  margin: 0 !important;
+  padding: 0 !important;
+  accent-color: #d99a35;
+}
+
+.preset-member-card span {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  text-align: left !important;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+@media(max-width:420px) {
+  .preset-member-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+
+<body>
+<main class="app">
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">E</div>
+    <div>
+      <h1>EXCEL HUD <span class="pill">ADMIN</span></h1>
+      <p>스트리머 · 순위 · 시그 관리</p>
+    </div>
   </div>
- </div>
+  <div class="status">
+    <i class="dot" id="connDot"></i>
+    <span id="connText">연결 확인 중</span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <a class="active" href="/">관리자</a>
+  <a href="/rank.html" target="_blank">순위표</a>
+  <a href="/alert.html" target="_blank">알림 화면</a>
+  <a href="/current.html" target="_blank">현재 시그</a>
+  <a href="/next.html" target="_blank">다음 시그</a>
+  <a href="/remote.html" target="_blank">리모컨</a>
+</nav>
+
+<section class="grid">
+
+<!-- 스트리머 관리 -->
+<div class="panel">
+  <div class="panel-head">
+    <h2>스트리머 관리</h2>
+    <span class="pill" id="bjCount">0명</span>
+  </div>
+
+  <form id="bjForm" class="stack">
+    <input type="hidden" id="bjId">
+
+    <div class="field-grid">
+      <label>
+        스트리머 이름
+        <input id="bjName" maxlength="30" placeholder="예: 부장 도리" required>
+      </label>
+
+      <label>
+        현재 점수
+        <input id="bjAmount" type="number" min="0" step="1" value="0" required>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button type="submit" id="bjSubmit">스트리머 추가</button>
+      <button type="button" class="secondary" id="bjReset">초기화</button>
+    </div>
+  </form>
+
+  <div class="table-wrap" style="margin-top:16px">
+    <table>
+      <thead>
+        <tr>
+          <th>스트리머</th>
+          <th style="text-align:right">점수</th>
+          <th>고정 위치</th>
+          <th>관리</th>
+        </tr>
+      </thead>
+      <tbody id="bjRows">
+        <tr><td colspan="4" class="empty">불러오는 중...</td></tr>
+      </tbody>
+    </table>
+  </div>
 </div>
+
+<!-- 순위 설정 -->
+<div class="panel">
+  <div class="panel-head">
+    <h2>점수 / 순위 조정</h2>
+  </div>
+
+  <div class="stack">
+    <label>
+      순위표 제목
+      <input id="title" value="실시간 순위표">
+    </label>
+
+    <div class="field-grid">
+      <label>
+        표시 인원
+        <input id="maxRows" type="number" min="1" max="100" value="15">
+      </label>
+
+      <label>
+        점수 단위
+        <input id="unit" value="점" maxlength="8">
+      </label>
+    </div>
+
+    <label>
+      정렬 방식
+      <select id="sortMode">
+        <option value="amount">점수 높은 순 자동 정렬</option>
+        <option value="manual">수동 순서</option>
+      </select>
+    </label>
+
+    <button id="saveSettings">순위표 설정 저장</button>
+
+    <p class="hint">
+      상단·하단 고정 스트리머는 점수와 관계없이 지정한 위치에 표시됩니다.
+      일반 스트리머는 자동 점수순 또는 수동 순서를 따릅니다.
+    </p>
+  </div>
+</div>
+
+<!-- 스트리머 프리셋 -->
 <div class="panel full">
- <div class="panel-head"><h2>시그 관리</h2><span class="pill" id="sigCount">0개</span></div>
- <form id="sigForm" class="stack">
-  <div class="field-grid"><label>시그명<input id="sigName" maxlength="24" placeholder="예: NO BATIDAO" required></label><label>시그 가격 / 점수<input id="sigPrice" type="number" min="1" step="1" placeholder="예: 170000" required></label></div>
-  <label>시그 이미지 (GIF / PNG / JPG / WEBP)<input id="sigFile" type="file" accept="image/gif,image/png,image/jpeg,image/webp" required></label>
-  <label>시그 음악 (MP3, 최대 2분)<input id="sigAudio" type="file" accept="audio/mpeg,.mp3" required></label>
-  <img id="sigPreview" class="preview-img" hidden alt="시그 미리보기">
-  <button type="submit" id="sigSubmit">시그 추가</button>
- </form>
- <div id="sigList" class="sig-grid"><p class="empty">등록된 시그가 없습니다.</p></div>
+  <div class="panel-head">
+    <h2>스트리머 프리셋</h2>
+    <span class="pill" id="presetCount">0개</span>
+  </div>
+
+  <div class="stack">
+
+    <label>
+      프리셋 이름
+      <input id="presetName" maxlength="30" placeholder="예: 월수토팀">
+    </label>
+
+    <label>
+      저장된 프리셋
+      <select id="presetSelect">
+        <option value="">프리셋 선택</option>
+      </select>
+    </label>
+
+    <p class="hint">
+      아래 체크한 스트리머 구성을 프리셋으로 저장합니다.
+      프리셋을 불러오면 현재 스트리머 목록이 선택한 구성으로 교체됩니다.
+      기존 스트리머의 점수는 유지되고 새 스트리머는 0점으로 추가됩니다.
+    </p>
+
+    <div id="presetMembers" class="stack">
+      <p class="empty">스트리머를 먼저 추가하세요.</p>
+    </div>
+
+    <div class="actions" style="flex-wrap:wrap">
+      <button type="button" id="presetCreate">새 프리셋 저장</button>
+      <button type="button" class="secondary" id="presetUpdate">선택 프리셋 수정 저장</button>
+      <button type="button" class="secondary" id="presetLoad">불러오기 (목록 교체)</button>
+      <button type="button" class="danger" id="presetDelete">프리셋 삭제</button>
+    </div>
+
+  </div>
 </div>
+
+<!-- 시그 관리 -->
+<div class="panel full">
+  <div class="panel-head">
+    <h2>시그 관리</h2>
+    <span class="pill" id="sigCount">0개</span>
+  </div>
+
+  <form id="sigForm" class="stack">
+
+    <div class="field-grid">
+      <label>
+        시그명
+        <input id="sigName" maxlength="24" placeholder="예: NO BATIDAO" required>
+      </label>
+
+      <label>
+        시그 가격 / 점수
+        <input id="sigPrice" type="number" min="1" step="1" placeholder="예: 170000" required>
+      </label>
+    </div>
+
+    <label>
+      시그 이미지 (GIF / PNG / JPG / WEBP)
+      <input id="sigFile" type="file" accept="image/gif,image/png,image/jpeg,image/webp" required>
+    </label>
+
+    <label>
+      시그 음악 (MP3, 최대 2분)
+      <input id="sigAudio" type="file" accept="audio/mpeg,.mp3" required>
+    </label>
+
+    <img id="sigPreview" class="preview-img" hidden alt="시그 미리보기">
+
+    <button type="submit" id="sigSubmit">시그 추가</button>
+  </form>
+
+  <div id="sigList" class="sig-grid">
+    <p class="empty">등록된 시그가 없습니다.</p>
+  </div>
+</div>
+
 </section>
-<p class="hint" style="margin-top:18px">관리자 주소와 인증 코드는 외부에 공유하지 마세요.</p>
-</main><script src="/common.js"></script><script>
-const H=HUD;let state={settings:{},bjs:[],bjsPresets:[],sigs:[]},sigPreviewUrl="";
+
+<p class="hint" style="margin-top:18px">
+  관리자 주소와 인증 코드는 외부에 공유하지 마세요.
+</p>
+
+</main>
+
+<script src="/common.js"></script>
+
+<script>
+const H=HUD;
+let state={settings:{},bjs:[],bjsPresets:[],sigs:[]};
+let sigPreviewUrl="";
+
 const val=id=>H.$("#"+id).value;
-function sorted(){const a=[...(state.bjs||[])];const top=a.filter(x=>x.pin==="top"),bottom=a.filter(x=>x.pin==="bottom"),middle=a.filter(x=>x.pin!=="top"&&x.pin!=="bottom");if(state.settings.sortMode!=="manual")middle.sort((x,y)=>(Number(y.amount)||0)-(Number(x.amount)||0));return [...top,...middle,...bottom];}
+
+/* 스트리머 정렬 */
+function sorted(){
+  const a=[...(state.bjs||[])];
+
+  const top=a.filter(x=>x.pin==="top");
+  const bottom=a.filter(x=>x.pin==="bottom");
+  const middle=a.filter(x=>x.pin!=="top"&&x.pin!=="bottom");
+
+  if(state.settings.sortMode!=="manual"){
+    middle.sort((x,y)=>
+      (Number(y.amount)||0)-(Number(x.amount)||0)
+    );
+  }
+
+  return [...top,...middle,...bottom];
+}
+
+/* 스트리머 목록 */
 function drawBjs(){
- const a=sorted();H.$("#bjCount").textContent=a.length+"명";
- H.$("#bjRows").innerHTML=a.length?a.map(b=>`<tr><td>${H.esc(b.name)}</td><td class="num">${H.money(b.amount)}</td><td><select data-pin="${H.esc(b.id)}" aria-label="${H.esc(b.name)} 고정 위치"><option value="" ${!b.pin?"selected":""}>고정 안 함</option><option value="top" ${b.pin==="top"?"selected":""}>상단 고정</option><option value="bottom" ${b.pin==="bottom"?"selected":""}>하단 고정</option></select></td><td><div class="actions"><button class="secondary" data-edit="${H.esc(b.id)}">수정</button><button class="ghost" data-up="${H.esc(b.id)}" aria-label="위로">↑</button><button class="ghost" data-down="${H.esc(b.id)}" aria-label="아래로">↓</button><button class="danger" data-del="${H.esc(b.id)}">삭제</button></div></td></tr>`).join(""):'<tr><td colspan="4" class="empty">등록된 스트리머가 없습니다.</td></tr>';
+  const a=sorted();
+
+  H.$("#bjCount").textContent=a.length+"명";
+
+  H.$("#bjRows").innerHTML=a.length
+    ?a.map(b=>`
+      <tr>
+        <td>${H.esc(b.name)}</td>
+        <td class="num">${H.money(b.amount)}</td>
+
+        <td>
+          <select
+            data-pin="${H.esc(b.id)}"
+            aria-label="${H.esc(b.name)} 고정 위치"
+          >
+            <option value="" ${!b.pin?"selected":""}>고정 안 함</option>
+            <option value="top" ${b.pin==="top"?"selected":""}>상단 고정</option>
+            <option value="bottom" ${b.pin==="bottom"?"selected":""}>하단 고정</option>
+          </select>
+        </td>
+
+        <td>
+          <div class="actions">
+            <button class="secondary" data-edit="${H.esc(b.id)}">수정</button>
+            <button class="ghost" data-up="${H.esc(b.id)}" aria-label="위로">↑</button>
+            <button class="ghost" data-down="${H.esc(b.id)}" aria-label="아래로">↓</button>
+            <button class="danger" data-del="${H.esc(b.id)}">삭제</button>
+          </div>
+        </td>
+      </tr>
+    `).join("")
+    :'<tr><td colspan="4" class="empty">등록된 스트리머가 없습니다.</td></tr>';
 }
+
+/* 프리셋 목록 */
 function drawPresets(){
- const presets=state.bjsPresets||[],select=H.$("#presetSelect"),current=select.value;
- H.$("#presetCount").textContent=presets.length+"개";
- select.innerHTML='<option value="">프리셋 선택</option>'+presets.map(p=>`<option value="${H.esc(p.id)}">${H.esc(p.name)}</option>`).join("");
- if(presets.some(p=>p.id===current))select.value=current;
- drawPresetMembers();
+  const presets=state.bjsPresets||[];
+  const select=H.$("#presetSelect");
+  const current=select.value;
+
+  H.$("#presetCount").textContent=presets.length+"개";
+
+  select.innerHTML=
+    '<option value="">프리셋 선택</option>'+
+    presets.map(p=>
+      `<option value="${H.esc(p.id)}">${H.esc(p.name)}</option>`
+    ).join("");
+
+  if(presets.some(p=>p.id===current)){
+    select.value=current;
+  }
+
+  drawPresetMembers();
 }
+
+/* 프리셋 스트리머 체크 목록 */
 function drawPresetMembers(){
- const preset=(state.bjsPresets||[]).find(p=>p.id===val("presetSelect"));
- const selected=preset?new Set((preset.members||[]).map(m=>m.id?"id:"+m.id:"name:"+m.name.toLowerCase())):null;
- const box=H.$("#presetMembers");
- if(!(state.bjs||[]).length){box.innerHTML='<p class="empty">스트리머를 먼저 추가하세요.</p>';return;}
- box.innerHTML=(state.bjs||[]).map(b=>{
-  const key="id:"+b.id;
-  const checked=selected?selected.has(key)||selected.has("name:"+(b.name||"").toLowerCase()):true;
-  return `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-preset-member="${H.esc(b.id)}" ${checked?"checked":""}>${H.esc(b.name)}</label>`;
- }).join("");
+  const preset=(state.bjsPresets||[])
+    .find(p=>p.id===val("presetSelect"));
+
+  const selected=preset
+    ?new Set((preset.members||[]).map(m=>
+      m.id?"id:"+m.id:"name:"+m.name.toLowerCase()
+    ))
+    :null;
+
+  const box=H.$("#presetMembers");
+
+  if(!(state.bjs||[]).length){
+    box.className="stack";
+    box.innerHTML='<p class="empty">스트리머를 먼저 추가하세요.</p>';
+    return;
+  }
+
+  box.className="preset-member-grid";
+
+  box.innerHTML=(state.bjs||[]).map(b=>{
+    const key="id:"+b.id;
+
+    const checked=selected
+      ?selected.has(key)||
+       selected.has("name:"+(b.name||"").toLowerCase())
+      :true;
+
+    return `
+      <label class="preset-member-card">
+        <input
+          type="checkbox"
+          data-preset-member="${H.esc(b.id)}"
+          ${checked?"checked":""}
+        >
+        <span>${H.esc(b.name)}</span>
+      </label>
+    `;
+  }).join("");
 }
-function chosenMembers(){return [...document.querySelectorAll("[data-preset-member]")].filter(x=>x.checked).map(x=>{const b=(state.bjs||[]).find(y=>y.id===x.dataset.presetMember);return b?{id:b.id,name:b.name}:null;}).filter(Boolean);}
-function drawSigs(){const a=state.sigs||[];H.$("#sigCount").textContent=a.length+"개";H.$("#sigList").innerHTML=a.length?a.map(s=>`<article class="sig-item"><img src="${H.esc(s.url)}" alt=""><div class="sig-info"><strong>${H.esc(s.name)}</strong><span>${H.money(s.price)}점</span><button class="danger" data-sig-del="${H.esc(s.id)}">삭제</button></div></article>`).join(""):'<p class="empty">등록된 시그가 없습니다.</p>';}
-function loadSettings(){const s=state.settings||{};["title","maxRows","unit","sortMode"].forEach(k=>{if(s[k]!==undefined&&H.$("#"+k))H.$("#"+k).value=s[k];});}
-function refresh(s){state=s;drawBjs();drawSigs();drawPresets();loadSettings();}
-async function reload(){refresh(await H.api("/api/state"));}
-H.askKey();reload().catch(e=>H.toast(e.message,true));
-H.connect(refresh,null,ok=>{H.$("#connDot").classList.toggle("on",ok);H.$("#connText").textContent=ok?"실시간 연결됨":"연결 재시도 중";});
-H.$("#bjForm").onsubmit=async e=>{e.preventDefault();const id=val("bjId"),bjs=[...(state.bjs||[])],item={id:id||undefined,name:val("bjName").trim(),amount:Math.max(0,Number(val("bjAmount"))||0)};if(!item.name)return H.toast("이름을 입력하세요.",true);const i=bjs.findIndex(x=>x.id===id);if(i>=0)bjs[i]={...bjs[i],...item};else bjs.push(item);try{const d=await H.saveState({bjs});refresh(d.state);H.$("#bjForm").reset();H.$("#bjId").value="";H.$("#bjAmount").value=0;H.$("#bjSubmit").textContent="스트리머 추가";H.toast(i>=0?"수정했습니다.":"추가했습니다.");}catch(err){H.toast(err.message,true);}};
-H.$("#bjReset").onclick=()=>{H.$("#bjForm").reset();H.$("#bjId").value="";H.$("#bjAmount").value=0;H.$("#bjSubmit").textContent="스트리머 추가";};
-H.$("#bjRows").onchange=async e=>{const sel=e.target.closest("[data-pin]");if(!sel)return;const bjs=(state.bjs||[]).map(b=>b.id===sel.dataset.pin?{...b,pin:sel.value}:b);try{const d=await H.saveState({bjs});refresh(d.state);H.toast("고정 위치를 저장했습니다.");}catch(err){H.toast(err.message,true);}};
-H.$("#bjRows").onclick=async e=>{const t=e.target.closest("button");if(!t)return;const id=t.dataset.edit||t.dataset.del||t.dataset.up||t.dataset.down;const a=[...(state.bjs||[])],i=a.findIndex(x=>x.id===id);if(i<0)return;
- if(t.dataset.edit){const b=a[i];H.$("#bjId").value=b.id;H.$("#bjName").value=b.name;H.$("#bjAmount").value=b.amount;H.$("#bjSubmit").textContent="변경 사항 저장";H.$("#bjName").scrollIntoView({behavior:"smooth",block:"center"});return;}
- if(t.dataset.del){if(!confirm(`${a[i].name} 스트리머를 삭제할까요?`))return;a.splice(i,1);}
- else {if(state.settings.sortMode!=="manual")return H.toast("수동 순서로 바꾼 뒤 순서를 조정하세요.",true);if(a[i].pin==="top"||a[i].pin==="bottom")return H.toast("고정된 스트리머는 고정 위치 설정으로 이동하세요.",true);const middle=a.filter(x=>x.pin!=="top"&&x.pin!=="bottom"),mi=middle.findIndex(x=>x.id===id),j=t.dataset.up?mi-1:mi+1;if(j<0||j>=middle.length)return;[middle[mi],middle[j]]=[middle[j],middle[mi]];const top=a.filter(x=>x.pin==="top"),bottom=a.filter(x=>x.pin==="bottom");a.splice(0,a.length,...top,...middle,...bottom);}
- try{const d=await H.saveState({bjs:a});refresh(d.state);}catch(err){H.toast(err.message,true);}
+
+/* 선택된 스트리머 */
+function chosenMembers(){
+  return [...document.querySelectorAll("[data-preset-member]")]
+    .filter(x=>x.checked)
+    .map(x=>{
+      const b=(state.bjs||[]).find(y=>
+        y.id===x.dataset.presetMember
+      );
+
+      return b?{id:b.id,name:b.name}:null;
+    })
+    .filter(Boolean);
+}
+
+/* 시그 목록 */
+function drawSigs(){
+  const a=state.sigs||[];
+
+  H.$("#sigCount").textContent=a.length+"개";
+
+  H.$("#sigList").innerHTML=a.length
+    ?a.map(s=>`
+      <article class="sig-item">
+        <img src="${H.esc(s.url)}" alt="">
+        <div class="sig-info">
+          <strong>${H.esc(s.name)}</strong>
+          <span>${H.money(s.price)}점</span>
+          <button class="danger" data-sig-del="${H.esc(s.id)}">삭제</button>
+        </div>
+      </article>
+    `).join("")
+    :'<p class="empty">등록된 시그가 없습니다.</p>';
+}
+
+/* 설정 불러오기 */
+function loadSettings(){
+  const s=state.settings||{};
+
+  ["title","maxRows","unit","sortMode"].forEach(k=>{
+    if(s[k]!==undefined&&H.$("#"+k)){
+      H.$("#"+k).value=s[k];
+    }
+  });
+}
+
+/* 전체 화면 갱신 */
+function refresh(s){
+  state=s;
+  drawBjs();
+  drawSigs();
+  drawPresets();
+  loadSettings();
+}
+
+async function reload(){
+  refresh(await H.api("/api/state"));
+}
+
+/* 초기 연결 */
+H.askKey();
+
+reload().catch(e=>H.toast(e.message,true));
+
+H.connect(
+  refresh,
+  null,
+  ok=>{
+    H.$("#connDot").classList.toggle("on",ok);
+    H.$("#connText").textContent=
+      ok?"실시간 연결됨":"연결 재시도 중";
+  }
+);
+
+/* 스트리머 추가 및 수정 */
+H.$("#bjForm").onsubmit=async e=>{
+  e.preventDefault();
+
+  const id=val("bjId");
+  const bjs=[...(state.bjs||[])];
+
+  const item={
+    id:id||undefined,
+    name:val("bjName").trim(),
+    amount:Math.max(0,Number(val("bjAmount"))||0)
+  };
+
+  if(!item.name){
+    return H.toast("이름을 입력하세요.",true);
+  }
+
+  const i=bjs.findIndex(x=>x.id===id);
+
+  if(i>=0){
+    bjs[i]={...bjs[i],...item};
+  }else{
+    bjs.push(item);
+  }
+
+  try{
+    const d=await H.saveState({bjs});
+
+    refresh(d.state);
+
+    H.$("#bjForm").reset();
+    H.$("#bjId").value="";
+    H.$("#bjAmount").value=0;
+    H.$("#bjSubmit").textContent="스트리머 추가";
+
+    H.toast(i>=0?"수정했습니다.":"추가했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
 };
-H.$("#presetSelect").onchange=()=>{const p=(state.bjsPresets||[]).find(x=>x.id===val("presetSelect"));H.$("#presetName").value=p?.name||"";drawPresetMembers();};
-H.$("#presetCreate").onclick=async()=>{const name=val("presetName").trim(),members=chosenMembers();if(!name)return H.toast("프리셋 이름을 입력하세요.",true);if(!members.length)return H.toast("프리셋에 포함할 스트리머를 선택하세요.",true);try{const d=await H.api("/api/presets",{method:"POST",body:JSON.stringify({name,members})});refresh(d.state);H.$("#presetSelect").value=d.preset.id;H.$("#presetName").value=d.preset.name;drawPresetMembers();H.toast("프리셋을 저장했습니다.");}catch(e){H.toast(e.message,true);}};
-H.$("#presetUpdate").onclick=async()=>{const id=val("presetSelect"),name=val("presetName").trim(),members=chosenMembers();if(!id)return H.toast("수정할 프리셋을 선택하세요.",true);if(!name)return H.toast("프리셋 이름을 입력하세요.",true);if(!members.length)return H.toast("프리셋에 포함할 스트리머를 선택하세요.",true);try{const d=await H.api("/api/presets/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({name,members})});refresh(d.state);H.$("#presetSelect").value=id;drawPresetMembers();H.toast("프리셋을 수정했습니다.");}catch(e){H.toast(e.message,true);}};
-H.$("#presetLoad").onclick=async()=>{const id=val("presetSelect");if(!id)return H.toast("불러올 프리셋을 선택하세요.",true);const p=(state.bjsPresets||[]).find(x=>x.id===id);if(!confirm(`'${p?.name||"선택한 프리셋"}'을 불러올까요?\n현재 스트리머 목록은 교체됩니다. 기존 스트리머 점수와 후원 기록은 유지됩니다.`))return;try{const d=await H.api("/api/presets/"+encodeURIComponent(id)+"/load",{method:"POST",body:"{}"});refresh(d.state);H.toast("프리셋을 불러왔습니다.");}catch(e){H.toast(e.message,true);}};
-H.$("#presetDelete").onclick=async()=>{const id=val("presetSelect");if(!id)return H.toast("삭제할 프리셋을 선택하세요.",true);if(!confirm("이 프리셋을 삭제할까요? 현재 스트리머 목록과 점수는 바뀌지 않습니다."))return;try{const d=await H.api("/api/presets/"+encodeURIComponent(id),{method:"DELETE"});H.$("#presetName").value="";refresh(d.state);H.toast("프리셋을 삭제했습니다.");}catch(e){H.toast(e.message,true);}};
-H.$("#saveSettings").onclick=async()=>{const settings={title:val("title"),maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),unit:val("unit"),sortMode:val("sortMode")};try{const d=await H.saveState({settings});refresh(d.state);H.toast("순위표 설정 저장 완료");}catch(e){H.toast(e.message,true);}};
-H.$("#sigFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(sigPreviewUrl.startsWith("blob:"))URL.revokeObjectURL(sigPreviewUrl);sigPreviewUrl=URL.createObjectURL(f);H.$("#sigPreview").src=sigPreviewUrl;H.$("#sigPreview").hidden=false;}catch(err){H.toast(err.message,true);}};
-H.$("#sigForm").onsubmit=async e=>{e.preventDefault();const f=H.$("#sigFile").files[0],audio=H.$("#sigAudio").files[0];if(!f)return H.toast("시그 이미지를 선택하세요.",true);if(!audio)return H.toast("시그 MP3 음악을 선택하세요.",true);try{let duration=0;if(audio){duration=await new Promise((resolve,reject)=>{const a=document.createElement("audio");a.preload="metadata";a.onloadedmetadata=()=>{URL.revokeObjectURL(a.src);resolve(a.duration);};a.onerror=()=>reject(new Error("MP3 파일을 읽을 수 없습니다."));a.src=URL.createObjectURL(audio);});if(!Number.isFinite(duration)||duration>120.1)throw new Error("시그 음악은 최대 2분까지만 등록할 수 있습니다.");}const url=await H.upload(f),audioUrl=audio?await H.upload(audio):"";await H.api("/api/sig",{method:"POST",body:JSON.stringify({name:val("sigName").trim(),price:Number(val("sigPrice")),url,audioUrl})});await reload();H.$("#sigForm").reset();H.$("#sigPreview").hidden=true;sigPreviewUrl="";H.toast("시그를 추가했습니다.");}catch(err){H.toast(err.message,true);}};
-H.$("#sigList").onclick=async e=>{const b=e.target.closest("[data-sig-del]");if(!b)return;if(!confirm("이 시그를 삭제할까요?"))return;try{await H.api("/api/sig/"+encodeURIComponent(b.dataset.sigDel),{method:"DELETE"});await reload();H.toast("시그를 삭제했습니다.");}catch(err){H.toast(err.message,true);}};
-</script></body></html>
+
+/* 스트리머 입력 초기화 */
+H.$("#bjReset").onclick=()=>{
+  H.$("#bjForm").reset();
+  H.$("#bjId").value="";
+  H.$("#bjAmount").value=0;
+  H.$("#bjSubmit").textContent="스트리머 추가";
+};
+
+/* 고정 위치 변경 */
+H.$("#bjRows").onchange=async e=>{
+  const sel=e.target.closest("[data-pin]");
+  if(!sel)return;
+
+  const bjs=(state.bjs||[]).map(b=>
+    b.id===sel.dataset.pin
+      ?{...b,pin:sel.value}
+      :b
+  );
+
+  try{
+    const d=await H.saveState({bjs});
+    refresh(d.state);
+    H.toast("고정 위치를 저장했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+
+/* 스트리머 수정, 삭제, 수동 순서 */
+H.$("#bjRows").onclick=async e=>{
+  const t=e.target.closest("button");
+  if(!t)return;
+
+  const id=
+    t.dataset.edit||
+    t.dataset.del||
+    t.dataset.up||
+    t.dataset.down;
+
+  const a=[...(state.bjs||[])];
+  const i=a.findIndex(x=>x.id===id);
+
+  if(i<0)return;
+
+  if(t.dataset.edit){
+    const b=a[i];
+
+    H.$("#bjId").value=b.id;
+    H.$("#bjName").value=b.name;
+    H.$("#bjAmount").value=b.amount;
+    H.$("#bjSubmit").textContent="변경 사항 저장";
+
+    H.$("#bjName").scrollIntoView({
+      behavior:"smooth",
+      block:"center"
+    });
+
+    return;
+  }
+
+  if(t.dataset.del){
+    if(!confirm(`${a[i].name} 스트리머를 삭제할까요?`)){
+      return;
+    }
+
+    a.splice(i,1);
+  }else{
+    if(state.settings.sortMode!=="manual"){
+      return H.toast(
+        "수동 순서로 바꾼 뒤 순서를 조정하세요.",
+        true
+      );
+    }
+
+    if(a[i].pin==="top"||a[i].pin==="bottom"){
+      return H.toast(
+        "고정된 스트리머는 고정 위치 설정으로 이동하세요.",
+        true
+      );
+    }
+
+    const middle=a.filter(x=>
+      x.pin!=="top"&&x.pin!=="bottom"
+    );
+
+    const mi=middle.findIndex(x=>x.id===id);
+    const j=t.dataset.up?mi-1:mi+1;
+
+    if(j<0||j>=middle.length)return;
+
+    [middle[mi],middle[j]]=[middle[j],middle[mi]];
+
+    const top=a.filter(x=>x.pin==="top");
+    const bottom=a.filter(x=>x.pin==="bottom");
+
+    a.splice(0,a.length,...top,...middle,...bottom);
+  }
+
+  try{
+    const d=await H.saveState({bjs:a});
+    refresh(d.state);
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+
+/* 프리셋 선택 */
+H.$("#presetSelect").onchange=()=>{
+  const p=(state.bjsPresets||[])
+    .find(x=>x.id===val("presetSelect"));
+
+  H.$("#presetName").value=p?.name||"";
+
+  drawPresetMembers();
+};
+
+/* 새 프리셋 생성 */
+H.$("#presetCreate").onclick=async()=>{
+  const name=val("presetName").trim();
+  const members=chosenMembers();
+
+  if(!name){
+    return H.toast("프리셋 이름을 입력하세요.",true);
+  }
+
+  if(!members.length){
+    return H.toast("프리셋에 포함할 스트리머를 선택하세요.",true);
+  }
+
+  try{
+    const d=await H.api("/api/presets",{
+      method:"POST",
+      body:JSON.stringify({name,members})
+    });
+
+    refresh(d.state);
+
+    H.$("#presetSelect").value=d.preset.id;
+    H.$("#presetName").value=d.preset.name;
+
+    drawPresetMembers();
+
+    H.toast("프리셋을 저장했습니다.");
+  }catch(e){
+    H.toast(e.message,true);
+  }
+};
+
+/* 선택 프리셋 수정 */
+H.$("#presetUpdate").onclick=async()=>{
+  const id=val("presetSelect");
+  const name=val("presetName").trim();
+  const members=chosenMembers();
+
+  if(!id){
+    return H.toast("수정할 프리셋을 선택하세요.",true);
+  }
+
+  if(!name){
+    return H.toast("프리셋 이름을 입력하세요.",true);
+  }
+
+  if(!members.length){
+    return H.toast("프리셋에 포함할 스트리머를 선택하세요.",true);
+  }
+
+  try{
+    const d=await H.api(
+      "/api/presets/"+encodeURIComponent(id),
+      {
+        method:"PUT",
+        body:JSON.stringify({name,members})
+      }
+    );
+
+    refresh(d.state);
+
+    H.$("#presetSelect").value=id;
+
+    drawPresetMembers();
+
+    H.toast("프리셋을 수정했습니다.");
+  }catch(e){
+    H.toast(e.message,true);
+  }
+};
+
+/* 프리셋 불러오기 */
+H.$("#presetLoad").onclick=async()=>{
+  const id=val("presetSelect");
+
+  if(!id){
+    return H.toast("불러올 프리셋을 선택하세요.",true);
+  }
+
+  const p=(state.bjsPresets||[])
+    .find(x=>x.id===id);
+
+  if(!confirm(
+    `'${p?.name||"선택한 프리셋"}'을 불러올까요?\n`+
+    "현재 스트리머 목록은 교체됩니다. "+
+    "기존 스트리머 점수와 후원 기록은 유지됩니다."
+  )){
+    return;
+  }
+
+  try{
+    const d=await H.api(
+      "/api/presets/"+encodeURIComponent(id)+"/load",
+      {
+        method:"POST",
+        body:"{}"
+      }
+    );
+
+    refresh(d.state);
+
+    H.toast("프리셋을 불러왔습니다.");
+  }catch(e){
+    H.toast(e.message,true);
+  }
+};
+
+/* 프리셋 삭제 */
+H.$("#presetDelete").onclick=async()=>{
+  const id=val("presetSelect");
+
+  if(!id){
+    return H.toast("삭제할 프리셋을 선택하세요.",true);
+  }
+
+  if(!confirm(
+    "이 프리셋을 삭제할까요? "+
+    "현재 스트리머 목록과 점수는 바뀌지 않습니다."
+  )){
+    return;
+  }
+
+  try{
+    const d=await H.api(
+      "/api/presets/"+encodeURIComponent(id),
+      {method:"DELETE"}
+    );
+
+    H.$("#presetName").value="";
+
+    refresh(d.state);
+
+    H.toast("프리셋을 삭제했습니다.");
+  }catch(e){
+    H.toast(e.message,true);
+  }
+};
+
+/* 순위표 설정 저장 */
+H.$("#saveSettings").onclick=async()=>{
+  const settings={
+    title:val("title"),
+    maxRows:Math.max(
+      1,
+      Math.min(100,Number(val("maxRows"))||15)
+    ),
+    unit:val("unit"),
+    sortMode:val("sortMode")
+  };
+
+  try{
+    const d=await H.saveState({settings});
+
+    refresh(d.state);
+
+    H.toast("순위표 설정 저장 완료");
+  }catch(e){
+    H.toast(e.message,true);
+  }
+};
+
+/* 시그 이미지 미리보기 */
+H.$("#sigFile").onchange=async e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+
+  try{
+    if(sigPreviewUrl.startsWith("blob:")){
+      URL.revokeObjectURL(sigPreviewUrl);
+    }
+
+    sigPreviewUrl=URL.createObjectURL(f);
+
+    H.$("#sigPreview").src=sigPreviewUrl;
+    H.$("#sigPreview").hidden=false;
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+
+/* 시그 등록 */
+H.$("#sigForm").onsubmit=async e=>{
+  e.preventDefault();
+
+  const f=H.$("#sigFile").files[0];
+  const audio=H.$("#sigAudio").files[0];
+
+  if(!f){
+    return H.toast("시그 이미지를 선택하세요.",true);
+  }
+
+  if(!audio){
+    return H.toast("시그 MP3 음악을 선택하세요.",true);
+  }
+
+  try{
+    let duration=0;
+
+    if(audio){
+      duration=await new Promise((resolve,reject)=>{
+        const a=document.createElement("audio");
+
+        a.preload="metadata";
+
+        a.onloadedmetadata=()=>{
+          URL.revokeObjectURL(a.src);
+          resolve(a.duration);
+        };
+
+        a.onerror=()=>{
+          reject(new Error("MP3 파일을 읽을 수 없습니다."));
+        };
+
+        a.src=URL.createObjectURL(audio);
+      });
+
+      if(!Number.isFinite(duration)||duration>120.1){
+        throw new Error(
+          "시그 음악은 최대 2분까지만 등록할 수 있습니다."
+        );
+      }
+    }
+
+    const url=await H.upload(f);
+    const audioUrl=audio?await H.upload(audio):"";
+
+    await H.api("/api/sig",{
+      method:"POST",
+      body:JSON.stringify({
+        name:val("sigName").trim(),
+        price:Number(val("sigPrice")),
+        url,
+        audioUrl
+      })
+    });
+
+    await reload();
+
+    H.$("#sigForm").reset();
+    H.$("#sigPreview").hidden=true;
+    sigPreviewUrl="";
+
+    H.toast("시그를 추가했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+
+/* 시그 삭제 */
+H.$("#sigList").onclick=async e=>{
+  const b=e.target.closest("[data-sig-del]");
+  if(!b)return;
+
+  if(!confirm("이 시그를 삭제할까요?")){
+    return;
+  }
+
+  try{
+    await H.api(
+      "/api/sig/"+encodeURIComponent(b.dataset.sigDel),
+      {method:"DELETE"}
+    );
+
+    await reload();
+
+    H.toast("시그를 삭제했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+</script>
+
+</body>
+</html>
