@@ -53,56 +53,8 @@
   overflow-wrap:anywhere;
   line-height:1.4;
 }
-.message-cell {
-  min-width:180px;
-  max-width:420px;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-  line-height:1.5;
-}
-.activity-table {
-  width:100%;
-  border-collapse:collapse;
-}
-.activity-table td,
-.activity-table th {
-  padding:10px 8px;
-  border-bottom:1px solid rgba(150,150,150,.18);
-  text-align:left;
-  vertical-align:top;
-}
-.activity-message {
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-  line-height:1.5;
-  color:var(--text,#ddd);
-  font-size:13px;
-  margin-top:5px;
-}
-.activity-item {
-  padding:13px;
-  border:1px solid rgba(150,150,150,.2);
-  border-radius:10px;
-  margin-bottom:9px;
-  min-width:0;
-}
-.activity-title {
-  font-weight:700;
-  overflow-wrap:anywhere;
-}
-.activity-meta {
-  font-size:12px;
-  opacity:.7;
-  margin-top:4px;
-}
-.reset-actions {
-  display:flex;
-  gap:8px;
-  flex-wrap:wrap;
-}
 @media(max-width:420px) {
   .preset-member-grid { grid-template-columns:1fr; }
-  .message-cell { min-width:130px; }
 }
 </style>
 </head>
@@ -334,49 +286,6 @@
   </div>
 </div>
 
-<!-- 대기열 및 지난 시그 관리 -->
-<div class="panel full">
-  <div class="panel-head">
-    <h2>시그 대기열 관리</h2>
-    <span class="pill" id="queueCount">0개</span>
-  </div>
-
-  <p class="hint">
-    현재 대기 중인 시그 목록입니다. 후원 메시지도 함께 표시됩니다.
-  </p>
-
-  <div id="queueList" style="margin-top:12px">
-    <p class="empty">대기 중인 시그가 없습니다.</p>
-  </div>
-
-  <div class="reset-actions" style="margin-top:14px">
-    <button type="button" class="danger" id="clearQueue">
-      대기열 전체 초기화
-    </button>
-  </div>
-</div>
-
-<div class="panel full">
-  <div class="panel-head">
-    <h2>지난 시그 기록</h2>
-    <span class="pill" id="historyCount">0개</span>
-  </div>
-
-  <p class="hint">
-    완료된 시그 기록입니다. 각 시그의 후원 메시지도 확인할 수 있습니다.
-  </p>
-
-  <div id="historyList" style="margin-top:12px">
-    <p class="empty">지난 시그 기록이 없습니다.</p>
-  </div>
-
-  <div class="reset-actions" style="margin-top:14px">
-    <button type="button" class="danger" id="clearHistory">
-      지난 시그 전체 초기화
-    </button>
-  </div>
-</div>
-
 </section>
 
 <p class="hint" style="margin-top:18px">
@@ -575,62 +484,6 @@ function drawSigs(){
     :'<p class="empty">등록된 시그가 없습니다.</p>';
 }
 
-/* 후원 메시지 표시 */
-function messageText(item){
-  const message=String(item?.message||"").trim();
-  return message?H.esc(message):"메시지 없음";
-}
-
-/* 대기열 */
-function drawQueue(){
-  const a=state.queue||[];
-
-  H.$("#queueCount").textContent=a.length+"개";
-
-  H.$("#queueList").innerHTML=a.length
-    ?a.map((q,i)=>`
-      <article class="activity-item">
-        <div class="activity-title">
-          ${i+1}. ${H.esc(q.sigName||"일반 후원")}
-        </div>
-        <div class="activity-meta">
-          후원자: ${H.esc(q.name||"익명")}
-          · 대상: ${H.esc(q.targetName||"미지정")}
-          · ${H.money(q.amount)}점
-        </div>
-        <div class="activity-message">
-          메시지: ${messageText(q)}
-        </div>
-      </article>
-    `).join("")
-    :'<p class="empty">대기 중인 시그가 없습니다.</p>';
-}
-
-/* 지난 시그 */
-function drawHistory(){
-  const a=state.history||[];
-
-  H.$("#historyCount").textContent=a.length+"개";
-
-  H.$("#historyList").innerHTML=a.length
-    ?[...a].reverse().map((q,i)=>`
-      <article class="activity-item">
-        <div class="activity-title">
-          ${a.length-i}. ${H.esc(q.sigName||"일반 후원")}
-        </div>
-        <div class="activity-meta">
-          후원자: ${H.esc(q.name||"익명")}
-          · 대상: ${H.esc(q.targetName||"미지정")}
-          · ${H.money(q.amount)}점
-        </div>
-        <div class="activity-message">
-          메시지: ${messageText(q)}
-        </div>
-      </article>
-    `).join("")
-    :'<p class="empty">지난 시그 기록이 없습니다.</p>';
-}
-
 /* 설정 */
 function loadSettings(){
   const s=state.settings||{};
@@ -649,8 +502,6 @@ function refresh(s){
   drawRankBjs();
   drawSigs();
   drawPresets();
-  drawQueue();
-  drawHistory();
   loadSettings();
 }
 
@@ -1050,58 +901,6 @@ H.$("#saveSettings").onclick=async()=>{
     const d=await H.saveState({settings});
     refresh(d.state);
     H.toast("순위표 설정 저장 완료");
-  }catch(e){
-    H.toast(e.message,true);
-  }
-};
-
-/* 대기열 전체 초기화 */
-H.$("#clearQueue").onclick=async()=>{
-  if(!(state.queue||[]).length){
-    return H.toast("대기열이 이미 비어 있습니다.");
-  }
-
-  if(!confirm(
-    `대기 중인 시그 ${state.queue.length}개를 전부 삭제할까요?\n`+
-    "현재 재생 중인 시그에는 영향을 주지 않습니다."
-  )){
-    return;
-  }
-
-  try{
-    const d=await H.api("/api/queue/clear",{
-      method:"POST",
-      body:"{}"
-    });
-
-    refresh(d.state);
-    H.toast("대기열을 초기화했습니다.");
-  }catch(e){
-    H.toast(e.message,true);
-  }
-};
-
-/* 지난 시그 전체 초기화 */
-H.$("#clearHistory").onclick=async()=>{
-  if(!(state.history||[]).length){
-    return H.toast("지난 시그 기록이 이미 비어 있습니다.");
-  }
-
-  if(!confirm(
-    `지난 시그 기록 ${state.history.length}개를 전부 삭제할까요?\n`+
-    "삭제한 기록은 복구할 수 없습니다."
-  )){
-    return;
-  }
-
-  try{
-    const d=await H.api("/api/history/clear",{
-      method:"POST",
-      body:"{}"
-    });
-
-    refresh(d.state);
-    H.toast("지난 시그 기록을 초기화했습니다.");
   }catch(e){
     H.toast(e.message,true);
   }
