@@ -1,81 +1,19 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>시그헌터</title>
-<link rel="stylesheet" href="/base.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>시그헌터</title>
 <style>
-html,body{width:100%;height:100%;min-height:0;margin:0;padding:0;background:transparent!important;overflow:hidden}
-.hunter-wrap{width:100%;height:100%;margin:0;padding:0}
-.hunter-grid{width:100%;height:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-content:start;gap:var(--hunter-gap,6px)}
-.hunter-tile{position:relative;aspect-ratio:16/9;min-width:0;overflow:hidden;border:var(--hunter-border,3px) solid var(--hunter-color,#7aa7ff);border-radius:var(--hunter-radius,8px);background:var(--hunter-bg,transparent);box-shadow:0 2px 10px color-mix(in srgb,var(--hunter-color,#7aa7ff) 24%,transparent);isolation:isolate;transform:translateZ(0)}
-.hunter-tile img{width:100%;height:100%;display:block;object-fit:cover;transition:filter .35s ease,transform .55s cubic-bezier(.2,.7,.2,1),opacity .25s ease}
-.hunter-empty{height:100%;display:grid;place-items:center;color:rgba(255,255,255,.42);font-weight:700;font-size:clamp(12px,1.5vw,20px)}
-.hunter-name{position:absolute;left:0;right:0;bottom:0;padding:7px 9px;background:linear-gradient(transparent,rgba(0,0,0,.76));font-size:clamp(11px,1.25vw,18px);font-weight:800;text-shadow:0 1px 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sold-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,18,.16);opacity:0;pointer-events:none;transition:opacity .28s ease}
-.sold-overlay span{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;max-width:82%;padding:.34em .72em;border:2px solid #ff5267;border-radius:5px;color:#fff;font-size:clamp(10px,1.45vw,22px);line-height:1;font-weight:900;letter-spacing:.12em;transform:rotate(-7deg) scale(.88);text-shadow:0 1px 5px #5a0010;background:rgba(174,20,43,.82);box-shadow:0 3px 14px rgba(0,0,0,.3);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
-.hunter-tile.sold .sold-overlay{opacity:1}
-.hunter-tile.sold .sold-overlay span{transform:rotate(-7deg) scale(1)}
-.hunter-tile.sold img{filter:grayscale(.72) brightness(.58)}
-.hunter-tile.sold{animation:soldPop .42s ease-out}
-.hunter-tile.rolling img{animation:rollFade .32s ease-in-out;filter:saturate(1.12);transform:scale(1.025)}
-@keyframes soldPop{0%{transform:scale(1)}45%{transform:scale(1.035)}100%{transform:scale(1)}}
-@keyframes rollFade{0%{opacity:.55;transform:scale(1.015)}100%{opacity:1;transform:scale(1.025)}}
-@media(max-width:760px){.hunter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:440px){.hunter-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}}
-</style>
-</head>
-<body>
-<main class="hunter-wrap">
-  <div class="hunter-grid" id="hunterGrid"></div>
-</main>
-<script src="/common.js"></script>
-<script>
-const H=HUD;
-let state={sigs:[],sigHunter:{count:10,tiles:[]}};
-let rollTimer=null;
-let rollTick=0;
-function shuffle(list){
-  const a=[...list];
-  for(let i=a.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [a[i],a[j]]=[a[j],a[i]];
-  }
-  return a;
-}
-function render(){
-  const cfg=state.sigHunter||{};
-  const count=Math.max(1,Math.min(20,Number(cfg.count)||10));
-  const tiles=Array.from({length:count},(_,i)=>cfg.tiles?.[i]||{sigId:'',soldOut:false});
-  const sigById=new Map((state.sigs||[]).map(s=>[String(s.id),s]));
-  const root=H.$('#hunterGrid');
-  root.style.setProperty('--hunter-color',cfg.borderColor||'#7aa7ff');
-  root.style.setProperty('--hunter-border',(Number(cfg.borderWidth)||3)+'px');
-  root.style.setProperty('--hunter-gap',(Number(cfg.gap)||0)+'px');
-  root.style.setProperty('--hunter-radius',(Number(cfg.radius)||0)+'px');
-  root.style.setProperty('--hunter-bg',cfg.tileBackground||'transparent');
-  const rolling=!!cfg.rolling;
-  const rollingPool=rolling?shuffle(state.sigs||[]):[];
-  root.innerHTML=tiles.map((tile,i)=>{
-    const sig=sigById.get(String(tile.sigId));
-    const shown=rolling?(rollingPool[i]||null):sig;
-    return `<article class="hunter-tile ${tile.soldOut?'sold':''} ${rolling?'rolling':''}">
-      ${shown?.url?`<img src="${H.esc(shown.url)}" alt="">`:`<div class="hunter-empty"></div>`}
-      ${shown?.name?`<div class="hunter-name">${H.esc(shown.name)}</div>`:''}
-      <div class="sold-overlay"><span>SOLD OUT</span></div>
-    </article>`;
-  }).join('');
-  if(rolling&&!rollTimer){
-    rollTimer=setInterval(()=>render(),190);
-  }else if(!rolling&&rollTimer){
-    clearInterval(rollTimer);rollTimer=null;
-  }
-}
+*{box-sizing:border-box}html,body{width:100%;height:100%;min-height:0;margin:0;padding:0;background:transparent!important;overflow:hidden}.hunter-wrap{width:100%;height:100%;margin:0;padding:0}.hunter-grid{width:100%;height:100%;display:grid;grid-template-columns:repeat(var(--hunter-cols,5),minmax(0,1fr));grid-template-rows:repeat(var(--hunter-rows,2),minmax(0,1fr));align-content:stretch;gap:var(--hunter-gap,6px)}.hunter-tile{position:relative;aspect-ratio:16/9;min-width:0;min-height:0;overflow:hidden;border:var(--hunter-border,3px) solid var(--hunter-color,#7aa7ff);border-radius:var(--hunter-radius,8px);background:var(--hunter-bg,transparent);box-shadow:0 2px 10px color-mix(in srgb,var(--hunter-color,#7aa7ff) 24%,transparent);isolation:isolate}.hunter-tile img{width:100%;height:100%;display:block;object-fit:cover;transition:filter .35s ease,transform .55s cubic-bezier(.2,.7,.2,1),opacity .25s ease}.hunter-empty{width:100%;height:100%;display:block}.hunter-name{position:absolute;left:0;right:0;bottom:0;padding:7px 9px;background:linear-gradient(transparent,rgba(0,0,0,.76));font-size:clamp(11px,1.25vw,18px);font-weight:800;color:#fff;text-shadow:0 1px 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sold-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,18,.12);opacity:0;pointer-events:none;transition:opacity .25s ease}.sold-overlay span{display:inline-block;white-space:nowrap;max-width:80%;padding:.28em .58em;border:1.5px solid #ff6478;border-radius:4px;color:#fff;font-size:clamp(9px,1vw,15px);line-height:1;font-weight:850;letter-spacing:.09em;transform:rotate(-5deg) scale(.94);background:rgba(150,18,40,.78);box-shadow:0 2px 8px rgba(0,0,0,.22);transition:transform .25s ease}.hunter-tile.sold .sold-overlay{opacity:1}.hunter-tile.sold .sold-overlay span{transform:rotate(-5deg) scale(1)}.hunter-tile.sold img{filter:grayscale(.72) brightness(.58)}.hunter-tile.sold{animation:soldPop .32s ease-out}.hunter-tile.rolling img{filter:saturate(1.06);transform:scale(1.012)}@keyframes soldPop{0%{transform:scale(1)}45%{transform:scale(1.018)}100%{transform:scale(1)}}@media(prefers-reduced-motion:reduce){.hunter-tile,.hunter-tile img,.sold-overlay,.sold-overlay span{animation:none!important;transition:none!important}}
+</style></head><body><main class="hunter-wrap"><div class="hunter-grid" id="hunterGrid"></div></main>
+<script src="/common.js"></script><script>
+const H=HUD;let state={sigs:[],sigHunter:{count:10,rows:2,columns:5,tiles:[]}};let rollTimer=null,rollStopAt=0,rollingVisual=false;let nodes=[];let lastRolling=false;
+function shuffle(a){const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]];}return x;}
+function sigMap(){return new Map((state.sigs||[]).map(s=>[String(s.id),s]));}
+function updateTile(node,tile,sig,rolling){const img=node.querySelector('img');const name=node.querySelector('.hunter-name');const empty=node.querySelector('.hunter-empty');node.classList.toggle('sold',!!tile.soldOut);node.classList.toggle('rolling',!!rolling);if(sig?.url){if(!img){const el=document.createElement('img');el.alt='';node.insertBefore(el,node.firstChild);if(empty)empty.remove();}const current=node.querySelector('img');if(current.getAttribute('src')!==sig.url)current.src=sig.url;}else{node.querySelector('img')?.remove();if(!node.querySelector('.hunter-empty')){const el=document.createElement('div');el.className='hunter-empty';node.insertBefore(el,node.firstChild);}}const shown=node.querySelector('.hunter-name');if(sig?.name){if(!shown){const el=document.createElement('div');el.className='hunter-name';node.appendChild(el);el.textContent=sig.name;}else if(shown.textContent!==sig.name)shown.textContent=sig.name;}else shown?.remove();}
+function buildNodes(count){const root=H.$('#hunterGrid');root.innerHTML='';nodes=[];for(let i=0;i<count;i++){const node=document.createElement('article');node.className='hunter-tile';node.innerHTML='<div class="hunter-empty"></div><div class="sold-overlay"><span>SOLD OUT</span></div>';root.appendChild(node);nodes.push(node);}}
+function render(){const cfg=state.sigHunter||{},count=Math.max(1,Math.min(20,Number(cfg.count)||10)),rows=Math.max(1,Number(cfg.rows)||2),cols=Math.max(1,Number(cfg.columns)||5),root=H.$('#hunterGrid');if(nodes.length!==count)buildNodes(count);root.style.setProperty('--hunter-cols',cols);root.style.setProperty('--hunter-rows',rows);root.style.setProperty('--hunter-color',cfg.borderColor||'#7aa7ff');root.style.setProperty('--hunter-border',(Number(cfg.borderWidth)||3)+'px');root.style.setProperty('--hunter-gap',(Number(cfg.gap)||0)+'px');root.style.setProperty('--hunter-radius',(Number(cfg.radius)||0)+'px');root.style.setProperty('--hunter-bg',cfg.tileBackground||'transparent');const map=sigMap(),tiles=Array.from({length:count},(_,i)=>cfg.tiles?.[i]||{sigId:'',soldOut:false});const isRolling=!!cfg.rolling;if(isRolling&&!lastRolling){rollingVisual=true;rollStopAt=Date.now()+2200;startRoll();}if(!isRolling&&lastRolling){rollingVisual=false;stopRoll();}lastRolling=isRolling;if(!rollingVisual){tiles.forEach((t,i)=>updateTile(nodes[i],t,map.get(String(t.sigId)),false));}}
+function startRoll(){if(rollTimer)return;rollTimer=setInterval(()=>{if(Date.now()>=rollStopAt){stopRoll();return;}const cfg=state.sigHunter||{},count=Number(cfg.count)||10,pool=shuffle(state.sigs||[]),tiles=Array.from({length:count},(_,i)=>({sigId:pool[i]?.id||'',soldOut:false})),map=sigMap();tiles.forEach((t,i)=>updateTile(nodes[i],t,map.get(String(t.sigId)),true));},180);}
+function stopRoll(){if(rollTimer){clearInterval(rollTimer);rollTimer=null;}rollingVisual=false;const cfg=state.sigHunter||{},count=Number(cfg.count)||10,map=sigMap();Array.from({length:count},(_,i)=>cfg.tiles?.[i]||{sigId:'',soldOut:false}).forEach((t,i)=>{if(nodes[i])updateTile(nodes[i],t,map.get(String(t.sigId)),false);});}
 function load(s){state=s;render();}
-H.askKey();
-H.api('/api/state').then(load).catch(e=>H.toast(e.message,true));
-H.connect(load,null,ok=>{if(!ok)H.$('#hunterStatus').textContent='연결 재시도 중';});
-</script>
-</body>
-</html>
+H.askKey();H.api('/api/state').then(load).catch(()=>{});H.connect(load,null,()=>{});
+</script></body></html>

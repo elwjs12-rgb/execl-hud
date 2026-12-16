@@ -6,180 +6,47 @@
 <title>시그헌터 컨트롤패널</title>
 <link rel="stylesheet" href="/base.css">
 <style>
-.control-wrap{max-width:1100px;margin:auto}
-.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.settings-grid label{display:grid;gap:7px}
-.color-field{display:flex;align-items:center;gap:10px}
-.color-field input[type=color]{width:58px;height:42px;padding:3px}
-.tile-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
-.tile-edit{padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);display:grid;gap:9px}
-.tile-edit-head{display:flex;justify-content:space-between;align-items:center;font-weight:800}
-.tile-edit select{min-width:0}
-.tile-edit label{display:flex;align-items:center;gap:8px}
-.tile-edit input[type=checkbox]{width:18px;height:18px}
-.button-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
-.preview-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:14px}
-.preview-tile{aspect-ratio:16/9;border:3px solid var(--pc);border-radius:var(--pr);overflow:hidden;background:var(--pb);position:relative}
-.preview-tile img{width:100%;height:100%;object-fit:cover}
-.preview-tile span{position:absolute;inset:auto 0 0;padding:4px;background:#000b;font-size:11px;font-weight:800}
-@media(max-width:600px){.settings-grid,.tile-editor{grid-template-columns:1fr}.preview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.control-wrap{max-width:1100px;margin:auto}.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.settings-grid label{display:grid;gap:7px}.color-field{display:flex;align-items:center;gap:10px}.color-field input[type=color]{width:58px;height:42px;padding:3px}.tile-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.tile-edit{padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);display:grid;gap:9px}.tile-edit-head{display:flex;justify-content:space-between;align-items:center;font-weight:800}.tile-edit select{min-width:0}.tile-edit label{display:flex;align-items:center;gap:8px}.tile-edit input[type=checkbox]{width:18px;height:18px}.button-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.preview-grid{display:grid;grid-template-columns:repeat(var(--preview-cols,5),minmax(0,1fr));gap:5px;margin-top:14px}.preview-tile{aspect-ratio:16/9;border:3px solid var(--pc);border-radius:var(--pr);overflow:hidden;background:var(--pb);position:relative}.preview-tile img{width:100%;height:100%;object-fit:cover}.preview-tile span{position:absolute;inset:auto 0 0;padding:4px;background:#000b;font-size:11px;font-weight:800}.hint-line{font-size:13px;color:var(--muted,#888);line-height:1.6}@media(max-width:600px){.settings-grid,.tile-editor{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <main class="app control-wrap">
-<header class="topbar">
-  <div class="brand"><div class="brand-mark">E</div><div><h1>시그헌터 컨트롤패널</h1><p>시그 구성 및 방송 화면 설정</p></div></div>
-  <div class="status"><i class="dot" id="connDot"></i><span id="connText">연결 확인 중</span></div>
-</header>
-<nav class="tabs">
-  <a href="/">관리자</a><a href="/rank.html" target="_blank">순위표</a>
-  <a href="/alert.html" target="_blank">알림 화면</a><a href="/current.html" target="_blank">현재 시그</a>
-  <a href="/next.html" target="_blank">다음 시그</a><a href="/remote.html" target="_blank">리모컨</a>
-  <a href="/sig-hunter.html" target="_blank">시그헌터</a><a class="active" href="/sig-hunter-control.html">시그헌터 컨트롤</a>
-</nav>
-<section class="panel">
-  <h2>화면 및 디자인 설정</h2>
-  <div class="settings-grid">
-    <label>시그헌터 칸 수
-      <input id="count" type="number" min="1" max="20" value="10">
-    </label>
-    <label>테두리 두께 (px)
-      <input id="borderWidth" type="number" min="1" max="12" value="3">
-    </label>
-    <label>칸 사이 간격 (px)
-      <input id="gap" type="number" min="0" max="24" value="6">
-    </label>
-    <label>모서리 둥글기 (px)
-      <input id="radius" type="number" min="0" max="30" value="8">
-    </label>
-    <label>아웃라인 색상
-      <span class="color-field"><input id="borderColor" type="color" value="#7aa7ff"><span id="borderColorText">#7aa7ff</span></span>
-    </label>
-    <label>칸 배경 색상
-      <span class="color-field"><input id="tileBackground" type="color" value="#171b28"><span id="tileBackgroundText">#171b28</span></span>
-    </label>
-  </div>
-  <div class="button-row">
-    <button id="saveDesign">디자인 설정 저장</button>
-    <button class="secondary" id="openDisplay">시그헌터 화면 열기</button>
-  </div>
-</section>
-<section class="panel" style="margin-top:14px">
-  <h2>시그 구성 및 품절 관리</h2>
-  <p class="hint">각 칸에 시그를 직접 지정하거나 전체 랜덤 추첨을 할 수 있어. SOLD OUT은 체크박스로 수동 처리해.</p>
-  <div class="button-row">
-    <button id="saveTiles">시그 구성 저장</button>
-    <button class="secondary" id="randomize">랜덤으로 시그 추첨</button>
-    <button class="secondary" id="clearSold">품절 표시 전체 해제</button>
-  </div>
-  <div id="tileEditor" class="tile-editor"></div>
-  <h3 style="margin-top:20px">미리보기</h3>
-  <div id="preview" class="preview-grid"></div>
-</section>
+<header class="topbar"><div class="brand"><div class="brand-mark">E</div><div><h1>시그헌터 컨트롤패널</h1><p>시그 구성 및 방송 화면 설정</p></div></div><div class="status"><i class="dot" id="connDot"></i><span id="connText">연결 확인 중</span></div></header>
+<nav class="tabs"><a href="/">관리자</a><a href="/rank.html" target="_blank">순위표</a><a href="/alert.html" target="_blank">알림 화면</a><a href="/current.html" target="_blank">현재 시그</a><a href="/next.html" target="_blank">다음 시그</a><a href="/remote.html" target="_blank">리모컨</a><a href="/sig-hunter.html" target="_blank">시그헌터</a><a class="active" href="/sig-hunter-control.html">시그헌터 컨트롤</a></nav>
+<section class="panel"><h2>화면 및 디자인 설정</h2><div class="settings-grid">
+<label>행 수<input id="rows" type="number" min="1" max="20" value="2"></label>
+<label>열 수<input id="columns" type="number" min="1" max="20" value="5"></label>
+<label>전체 칸 수<input id="count" type="number" value="10" readonly></label>
+<label>테두리 두께 (px)<input id="borderWidth" type="number" min="1" max="12" value="3"></label>
+<label>칸 사이 간격 (px)<input id="gap" type="number" min="0" max="24" value="6"></label>
+<label>모서리 둥글기 (px)<input id="radius" type="number" min="0" max="30" value="8"></label>
+<label>아웃라인 색상<span class="color-field"><input id="borderColor" type="color" value="#7aa7ff"><span id="borderColorText">#7aa7ff</span></span></label>
+<label>칸 배경 색상<span class="color-field"><input id="tileBackground" type="color" value="#171b28"><span id="tileBackgroundText">#171b28</span></span></label>
+</div><div class="button-row"><button id="saveDesign">디자인 설정 저장</button><button class="secondary" id="openDisplay">시그헌터 화면 열기</button></div></section>
+<section class="panel" style="margin-top:14px"><h2>시그 구성 및 품절 관리</h2><p class="hint">시그 선택과 행·열 변경은 '시그 구성 저장'을 눌러야 방송 화면에 적용돼. SOLD OUT 체크만 즉시 반영돼.</p>
+<div class="button-row"><button id="saveTiles">시그 구성 저장</button><button class="secondary" id="presetReveal">수동 설정 결과 공개</button><button class="secondary" id="randomize">진짜 랜덤 추첨</button><button class="secondary" id="clearSold">품절 표시 전체 해제</button></div>
+<p class="hint-line">수동 설정 결과 공개는 아래에 미리 선택한 시그를 랜덤 추첨처럼 섞이는 연출 후 공개해. 진짜 랜덤 추첨은 등록된 시그 중 중복 없이 무작위로 선택해.</p>
+<div id="tileEditor" class="tile-editor"></div><h3 style="margin-top:20px">미리보기</h3><div id="preview" class="preview-grid"></div></section>
 </main>
 <script src="/common.js"></script>
 <script>
-const H=HUD;
-let state={sigs:[],sigHunter:{count:10,tiles:[]}};
-const $=H.$;
+const H=HUD,$=H.$;let state={sigs:[],sigHunter:{count:10,rows:2,columns:5,tiles:[]}};let savedTiles=[];
 function cfg(){return state.sigHunter||{};}
-function currentTiles(){
-  const count=Math.max(1,Math.min(20,Number($('#count').value)||10));
-  return Array.from({length:count},(_,i)=>({
-    sigId:$('#tileEditor').querySelector(`[data-sig="${i}"]`)?.value||'',
-    soldOut:!!$('#tileEditor').querySelector(`[data-sold="${i}"]`)?.checked
-  }));
-}
-function payload(tiles=currentTiles()){
-  return {
-    count:Math.max(1,Math.min(20,Number($('#count').value)||10)),
-    borderColor:$('#borderColor').value,
-    borderWidth:Number($('#borderWidth').value)||3,
-    gap:Number($('#gap').value)||0,
-    radius:Number($('#radius').value)||0,
-    tileBackground:$('#tileBackground').value,
-    tiles
-  };
-}
-function drawEditors(){
-  const c=cfg();
-  const count=Math.max(1,Math.min(20,Number($('#count').value)||10));
-  const old=Array.from({length:count},(_,i)=>c.tiles?.[i]||{sigId:'',soldOut:false});
-  const options='<option value="">시그 선택</option>'+(state.sigs||[]).map(s=>`<option value="${H.esc(s.id)}">${H.esc(s.name)} · ${H.money(s.price)}점</option>`).join('');
-  $('#tileEditor').innerHTML=old.map((t,i)=>`
-    <div class="tile-edit">
-      <div class="tile-edit-head"><span>${i+1}번 칸</span><span class="muted small">${t.soldOut?'품절':'판매 중'}</span></div>
-      <select data-sig="${i}">${options}</select>
-      <label><input type="checkbox" data-sold="${i}" ${t.soldOut?'checked':''}> SOLD OUT 수동 표시</label>
-    </div>`).join('');
-  old.forEach((t,i)=>{const el=$(`[data-sig="${i}"]`);if(el)el.value=t.sigId||'';});
-  drawPreview();
-}
-function drawPreview(){
-  const p=payload();
-  const sigs=new Map((state.sigs||[]).map(s=>[String(s.id),s]));
-  $('#preview').style.setProperty('--pc',p.borderColor);
-  $('#preview').style.setProperty('--pr',p.radius+'px');
-  $('#preview').style.setProperty('--pb',p.tileBackground);
-  $('#preview').innerHTML=p.tiles.map((t,i)=>{
-    const sig=sigs.get(String(t.sigId));
-    return `<div class="preview-tile">${sig?.url?`<img src="${H.esc(sig.url)}">`:''}<span>${H.esc(sig?.name||'미선택')}${t.soldOut?' · SOLD OUT':''}</span></div>`;
-  }).join('');
-}
-async function save(tiles=currentTiles(),message='설정을 저장했습니다.'){
-  try{
-    const d=await H.api('/api/sig-hunter',{method:'PUT',body:JSON.stringify(payload(tiles))});
-    if(d.state)load(d.state);
-    H.toast(message);
-  }catch(e){H.toast(e.message,true);}
-}
-function load(s){
-  state=s;
-  const c=cfg();
-  $('#count').value=c.count||10;
-  $('#borderWidth').value=c.borderWidth||3;
-  $('#gap').value=c.gap??6;
-  $('#radius').value=c.radius??8;
-  $('#borderColor').value=c.borderColor||'#7aa7ff';
-  $('#tileBackground').value=c.tileBackground||'#171b28';
-  $('#borderColorText').textContent=$('#borderColor').value;
-  $('#tileBackgroundText').textContent=$('#tileBackground').value;
-  drawEditors();
-}
-$('#count').addEventListener('change',drawEditors);
-$('#tileEditor').addEventListener('change',e=>{
-  drawPreview();
-  const target=e.target;
-  if(target.matches('[data-sold], [data-sig]')){
-    save(currentTiles(),target.matches('[data-sold]')
-      ?'품절 상태를 즉시 반영했습니다.'
-      :'시그 변경사항을 즉시 반영했습니다.');
-  }
-});
-['borderColor','tileBackground'].forEach(id=>$('#'+id).addEventListener('input',()=>{
-  $('#'+id+'Text').textContent=$('#'+id).value;drawPreview();
-}));
-$('#saveDesign').onclick=()=>save(currentTiles(),'디자인 설정을 저장했습니다.');
-$('#saveTiles').onclick=()=>save(currentTiles(),'시그 구성과 품절 상태를 저장했습니다.');
-$('#clearSold').onclick=()=>{
-  const tiles=currentTiles().map(t=>({...t,soldOut:false}));
-  save(tiles,'모든 SOLD OUT 표시를 해제했습니다.');
-};
-$('#randomize').onclick=async()=>{
-  if(!state.sigs?.length)return H.toast('먼저 관리자에서 시그를 등록해 주세요.',true);
-  try{
-    await save(currentTiles(),'랜덤 추첨을 시작합니다.');
-    await H.api('/api/sig-hunter/roll',{method:'POST',body:'{}'});
-    H.toast('랜덤 추첨 중...');
-  }catch(e){H.toast(e.message,true);}
-};
-$('#openDisplay').onclick=()=>window.open('/sig-hunter.html','_blank');
-H.askKey();
-H.api('/api/state').then(load).catch(e=>H.toast(e.message,true));
-H.connect(load,null,ok=>{
-  $('#connDot').classList.toggle('on',ok);
-  $('#connText').textContent=ok?'실시간 연결됨':'연결 재시도 중';
-});
+function getCount(){return Math.max(1,Math.min(20,(Number($('#rows').value)||1)*(Number($('#columns').value)||1)));}
+function draftTiles(){const n=getCount();return Array.from({length:n},(_,i)=>({sigId:$('#tileEditor').querySelector(`[data-sig="${i}"]`)?.value||'',soldOut:!!$('#tileEditor').querySelector(`[data-sold="${i}"]`)?.checked}));}
+function payload(tiles=draftTiles()){const rows=Math.max(1,Math.min(20,Number($('#rows').value)||1)),columns=Math.max(1,Math.min(20,Number($('#columns').value)||1));return {count:Math.min(20,rows*columns),rows,columns,borderColor:$('#borderColor').value,borderWidth:Number($('#borderWidth').value)||3,gap:Number($('#gap').value)||0,radius:Number($('#radius').value)||0,tileBackground:$('#tileBackground').value,tiles};}
+function drawEditors(source){const n=getCount(),base=source||draftTiles(),old=Array.from({length:n},(_,i)=>base[i]||savedTiles[i]||{sigId:'',soldOut:false});const opts='<option value="">시그 선택</option>'+(state.sigs||[]).map(s=>`<option value="${H.esc(s.id)}">${H.esc(s.name)} · ${H.money(s.price)}점</option>`).join('');$('#tileEditor').innerHTML=old.map((t,i)=>`<div class="tile-edit"><div class="tile-edit-head"><span>${i+1}번 칸</span><span class="muted small">${t.soldOut?'품절':'판매 중'}</span></div><select data-sig="${i}">${opts}</select><label><input type="checkbox" data-sold="${i}" ${t.soldOut?'checked':''}> SOLD OUT 즉시 표시</label></div>`).join('');old.forEach((t,i)=>{const el=$(`[data-sig="${i}"]`);if(el)el.value=t.sigId||'';});drawPreview();}
+function drawPreview(){const p=payload(),map=new Map((state.sigs||[]).map(s=>[String(s.id),s]));$('#preview').style.setProperty('--preview-cols',p.columns);$('#preview').style.setProperty('--pc',p.borderColor);$('#preview').style.setProperty('--pr',p.radius+'px');$('#preview').style.setProperty('--pb',p.tileBackground);$('#preview').innerHTML=p.tiles.map(t=>{const sig=map.get(String(t.sigId));return `<div class="preview-tile">${sig?.url?`<img src="${H.esc(sig.url)}">`:''}<span>${H.esc(sig?.name||'미선택')}${t.soldOut?' · SOLD OUT':''}</span></div>`;}).join('');}
+async function saveAll(tiles=draftTiles(),msg='설정을 저장했습니다.'){try{const d=await H.api('/api/sig-hunter',{method:'PUT',body:JSON.stringify(payload(tiles))});if(d.state)load(d.state);H.toast(msg);}catch(e){H.toast(e.message,true);}}
+function load(s){const draft=$('#tileEditor').children.length?draftTiles():null;state=s;const c=cfg();$('#rows').value=c.rows||2;$('#columns').value=c.columns||5;$('#count').value=c.count||10;$('#borderWidth').value=c.borderWidth||3;$('#gap').value=c.gap??6;$('#radius').value=c.radius??8;$('#borderColor').value=c.borderColor||'#7aa7ff';$('#tileBackground').value=c.tileBackground||'#171b28';$('#borderColorText').textContent=$('#borderColor').value;$('#tileBackgroundText').textContent=$('#tileBackground').value;savedTiles=(c.tiles||[]).map(t=>({...t}));const merged=draft?Array.from({length:getCount()},(_,i)=>({sigId:draft[i]?.sigId||'',soldOut:!!savedTiles[i]?.soldOut})):savedTiles;drawEditors(merged);}
+['rows','columns'].forEach(id=>$('#'+id).addEventListener('change',()=>{let r=Math.max(1,Math.min(20,Number($('#rows').value)||1)),c=Math.max(1,Math.min(20,Number($('#columns').value)||1));if(r*c>20){if(id==='rows')r=Math.max(1,Math.floor(20/c));else c=Math.max(1,Math.floor(20/r));$('#rows').value=r;$('#columns').value=c;H.toast('시그헌터는 최대 20칸까지 설정할 수 있어.');}$('#count').value=getCount();drawEditors();}));
+$('#tileEditor').addEventListener('change',async e=>{const t=e.target;if(t.matches('[data-sold]')){const index=Number(t.dataset.sold);try{const d=await H.api('/api/sig-hunter/sold',{method:'POST',body:JSON.stringify({index,soldOut:t.checked})});if(d.state){state=d.state;savedTiles=(state.sigHunter?.tiles||[]).map(x=>({...x}));}H.toast(t.checked?'품절 표시를 즉시 반영했습니다.':'품절 표시를 해제했습니다.');}catch(err){t.checked=!t.checked;H.toast(err.message,true);}drawPreview();}else if(t.matches('[data-sig]')){drawPreview();}});
+['borderColor','tileBackground'].forEach(id=>$('#'+id).addEventListener('input',()=>{$('#'+id+'Text').textContent=$('#'+id).value;drawPreview();}));
+$('#saveDesign').onclick=()=>saveAll(savedTiles,'디자인 설정을 저장했습니다.');$('#saveTiles').onclick=()=>saveAll(draftTiles(),'시그 구성과 행·열 설정을 저장했습니다.');
+$('#clearSold').onclick=async()=>{const tiles=draftTiles().map(t=>({...t,soldOut:false}));try{const d=await H.api('/api/sig-hunter',{method:'PUT',body:JSON.stringify(payload(tiles))});if(d.state)load(d.state);H.toast('모든 품절 표시를 해제했습니다.');}catch(e){H.toast(e.message,true);}};
+async function reveal(mode){const tiles=mode==='preset'?draftTiles():undefined;if(mode==='preset'&&tiles.some(t=>!t.sigId))return H.toast('수동 공개할 모든 칸에 시그를 선택해 주세요.',true);try{const d=await H.api('/api/sig-hunter/roll',{method:'POST',body:JSON.stringify({mode,tiles})});if(d.state)state=d.state;H.toast(mode==='preset'?'저장한 수동 구성 공개를 시작했습니다.':'진짜 랜덤 추첨을 시작했습니다.');}catch(e){H.toast(e.message,true);}}
+$('#presetReveal').onclick=()=>reveal('preset');$('#randomize').onclick=()=>reveal('random');$('#openDisplay').onclick=()=>window.open('/sig-hunter.html','_blank');
+H.askKey();H.api('/api/state').then(load).catch(e=>H.toast(e.message,true));H.connect(load,null,ok=>{$('#connDot').classList.toggle('on',ok);$('#connText').textContent=ok?'실시간 연결됨':'연결 재시도 중';});
 </script>
 </body>
 </html>
