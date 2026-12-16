@@ -56,19 +56,23 @@
 @media(max-width:420px) {
   .preset-member-grid { grid-template-columns:1fr; }
 }
-#embeddedView { width:100%; }
-#embeddedView[hidden] { display:none !important; }
+/* 탭 전환 시 관리자 그리드가 계속 노출되지 않도록 hidden을 강제 적용 */
+#adminView[hidden], #embeddedView[hidden] { display:none !important; }
+#embeddedView { width:100%; min-width:0; }
 #viewFrame {
   display:block;
   width:100%;
-  height:calc(100vh - 190px);
-  min-height:650px;
-  border:1px solid #2a3245;
-  border-radius:14px;
+  height:calc(100dvh - 190px);
+  min-height:620px;
+  border:0;
+  border-radius:12px;
   background:#090b12;
 }
+/* 리모컨/컨트롤/송출 화면을 선택하면 앱의 가로 폭을 최대한 사용 */
+body.embedded-mode .app { max-width:none; width:100%; }
+body.embedded-mode #embeddedView { width:100%; }
 @media(max-width:760px) {
-  #viewFrame { height:calc(100vh - 160px); min-height:620px; border-radius:12px; }
+  #viewFrame { height:calc(100dvh - 155px); min-height:520px; border-radius:10px; }
 }
 </style>
 </head>
@@ -1056,6 +1060,7 @@ H.$("#sigList").onclick=async e=>{
     const isAdmin=view==='admin';
     admin.hidden=!isAdmin;
     embedded.hidden=isAdmin;
+    document.body.classList.toggle('embedded-mode',!isAdmin);
     if(!isAdmin){
       const src=pages[view];
       if(frame.getAttribute('src')!==src) frame.setAttribute('src',src);
