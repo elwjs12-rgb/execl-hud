@@ -98,11 +98,11 @@ body.embedded-mode #embeddedView { width:100%; }
   <a class="active" href="#admin" data-view="admin">관리자</a>
   <a href="#remote" data-view="remote">리모컨</a>
   <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 컨트롤</a>
-  <a href="#rank" data-view="rank">순위표</a>
-  <a href="#alert" data-view="alert">알림화면</a>
-  <a href="#current" data-view="current">현재시그</a>
-  <a href="#next" data-view="next">다음시그</a>
-  <a href="#sig-hunter" data-view="sig-hunter">시그헌터</a>
+  <a href="/rank.html" target="_blank" rel="noopener" data-view="rank">순위표</a>
+  <a href="/alert.html" target="_blank" rel="noopener" data-view="alert">알림화면</a>
+  <a href="/current.html" target="_blank" rel="noopener" data-view="current">현재시그</a>
+  <a href="/next.html" target="_blank" rel="noopener" data-view="next">다음시그</a>
+  <a href="/sig-hunter.html" target="_blank" rel="noopener" data-view="sig-hunter">시그헌터</a>
 </nav>
 
 <section id="embeddedView" hidden>
@@ -1043,14 +1043,11 @@ H.$("#sigList").onclick=async e=>{
   const admin=document.getElementById('adminView');
   const embedded=document.getElementById('embeddedView');
   const frame=document.getElementById('viewFrame');
+  // 관리자 안에 포함하는 화면은 리모컨과 시그헌터 컨트롤 두 개뿐입니다.
+  // OBS 송출 화면은 기존처럼 별도 탭에서 직접 엽니다.
   const pages={
     remote:'/remote.html',
-    'sig-hunter-control':'/sig-hunter-control.html',
-    rank:'/rank.html',
-    alert:'/alert.html',
-    current:'/current.html',
-    next:'/next.html',
-    'sig-hunter':'/sig-hunter.html'
+    'sig-hunter-control':'/sig-hunter-control.html'
   };
   let current='admin';
   function show(view,updateHash=true){
@@ -1071,6 +1068,8 @@ H.$("#sigList").onclick=async e=>{
     window.scrollTo({top:0,behavior:'instant'});
   }
   tabs.forEach(a=>a.addEventListener('click',e=>{
+    // target=_blank인 순위표/알림/현재/다음/시그헌터는 기본 새 창 동작을 유지합니다.
+    if(a.target==='_blank') return;
     e.preventDefault();
     show(a.dataset.view);
   }));
