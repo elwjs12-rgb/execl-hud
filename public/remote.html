@@ -185,7 +185,7 @@
 <!-- 초기화 관리 -->
 <section class="panel" style="margin-top:14px">
 
-  <h2>시그 초기화 및 기록 관리</h2>
+  <h2>시그 대기열 및 기록 관리</h2>
 
   <p class="hint">
     초기화 작업은 되돌릴 수 없습니다.
@@ -194,16 +194,12 @@
 
   <div class="reset-panel">
 
-    <button class="danger" id="resetCurrent">
-      현재 시그 초기화
-    </button>
-
     <button class="danger" id="clearRemoteQueue">
-      대기열 전체 초기화
+      시그 재생 대기열 초기화
     </button>
 
     <button class="danger" id="clearRemoteHistory">
-      지난 시그 기록 전체 초기화
+      지난 시그 기록 초기화
     </button>
 
   </div>
@@ -221,6 +217,8 @@
   </div>
 
   <p class="hint">
+    알림 중지를 누르면 현재 진행 중인 시그가 중지되고,
+    다음 대기 시그가 재생됩니다.
     전송한 알림은 연결된 알림 화면에 실시간으로 표시됩니다.
   </p>
 
@@ -632,13 +630,30 @@ H.$("#replay").onclick=()=>H.api(
 .then(()=>H.toast("재생 요청 완료"))
 .catch(e=>H.toast(e.message,true));
 
-/* 알림 중지 */
-H.$("#stop").onclick=()=>H.api(
-  "/api/alert/stop",
-  {method:"POST"}
-)
-.then(()=>H.toast("알림 중지 요청 완료"))
-.catch(e=>H.toast(e.message,true));
+/* 알림 중지: 현재 시그 중지 후 다음 시그 진행 */
+H.$("#stop").onclick=async()=>{
+  if(!state.current){
+    return H.toast("현재 진행 중인 시그가 없습니다.");
+  }
+
+  if(!confirm(
+    "현재 진행 중인 시그를 중지할까요?\n"+
+    "다음 대기 시그가 있다면 이어서 재생됩니다."
+  )){
+    return;
+  }
+
+  try{
+    await H.api("/api/alert/stop",{
+      method:"POST",
+      body:"{}"
+    });
+
+    H.toast("현재 시그를 중지했습니다. 다음 시그로 진행합니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
 
 /* 대기열 일시정지 / 재개 */
 H.$("#pauseQueue").onclick=()=>H.api(
@@ -709,37 +724,12 @@ H.$("#refresh").onclick=()=>H.api("/api/state")
   .then(()=>H.toast("데이터 새로고침 완료"))
   .catch(e=>H.toast(e.message,true));
 
-/* 현재 시그 초기화 */
-H.$("#resetCurrent").onclick=async()=>{
-  if(!state.current){
-    return H.toast("현재 재생 중인 시그가 없습니다.");
-  }
-
-  if(!confirm(
-    "현재 재생 중인 시그를 종료할까요?\n"+
-    "다음 대기 시그가 있다면 이어서 재생됩니다."
-  )){
-    return;
-  }
-
-  try{
-    await H.api("/api/alert/stop",{
-      method:"POST",
-      body:"{}"
-    });
-
-    H.toast("현재 시그를 종료했습니다.");
-  }catch(err){
-    H.toast(err.message,true);
-  }
-};
-
-/* 대기열 전체 초기화 */
+/* 시그 재생 대기열 초기화 */
 H.$("#clearRemoteQueue").onclick=async()=>{
   const count=(state.queue||[]).length;
 
   if(!count){
-    return H.toast("대기열이 이미 비어 있습니다.");
+    return H.toast("시그 재생 대기열이 이미 비어 있습니다.");
   }
 
   if(!confirm(
@@ -757,13 +747,13 @@ H.$("#clearRemoteQueue").onclick=async()=>{
 
     if(d.state)load(d.state);
 
-    H.toast("대기열을 초기화했습니다.");
+    H.toast("시그 재생 대기열을 초기화했습니다.");
   }catch(err){
     H.toast(err.message,true);
   }
 };
 
-/* 지난 시그 기록 전체 초기화 */
+/* 지난 시그 기록 초기화 */
 H.$("#clearRemoteHistory").onclick=async()=>{
   const count=(state.history||[]).length;
 
@@ -773,6 +763,7 @@ H.$("#clearRemoteHistory").onclick=async()=>{
 
   if(!confirm(
     `지난 시그 기록 ${count}개를 전부 삭제할까요?\n`+
+    "현재 시그와 대기열은 유지됩니다.\n"+
     "삭제한 기록은 복구할 수 없습니다."
   )){
     return;
