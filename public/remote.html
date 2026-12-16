@@ -1,212 +1,228 @@
+
 <!doctype html>
-
 <html lang="ko">
-
 <head>
-
 <meta charset="utf-8">
-
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-
 <title>HUD 리모컨</title>
-
 <link rel="stylesheet" href="/base.css">
 
 <style>
-
-.split-panel{margin-top:12px;padding:14px;border:1px solid var(--line,#ddd);border-radius:12px}
-
-.split-panel[hidden]{display:none}
-
-.split-title{font-weight:700;margin-bottom:8px}
-
-.split-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-
-.split-option{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--line,#ddd);border-radius:8px}
-
-.split-option input{width:17px;height:17px;accent-color:var(--accent,#d6a84b)}
-
-.split-preview{margin-top:12px;padding:12px;border-radius:8px;background:rgba(150,150,150,.1);font-size:13px;line-height:1.8}
-
-@media(max-width:420px){.split-list{grid-template-columns:1fr}}
-
+.split-panel {
+  margin-top:12px;
+  padding:14px;
+  border:1px solid var(--line,#ddd);
+  border-radius:12px;
+}
+.split-panel[hidden] {display:none}
+.split-title {font-weight:700;margin-bottom:8px}
+.split-list {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.split-option {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:9px;
+  border:1px solid var(--line,#ddd);
+  border-radius:8px;
+}
+.split-option input {
+  width:17px;
+  height:17px;
+  accent-color:var(--accent,#d6a84b);
+}
+.split-preview {
+  margin-top:12px;
+  padding:12px;
+  border-radius:8px;
+  background:rgba(150,150,150,.1);
+  font-size:13px;
+  line-height:1.8;
+}
+.reset-panel {
+  display:grid;
+  gap:9px;
+  margin-top:12px;
+}
+.reset-panel button {
+  width:100%;
+}
+@media(max-width:420px) {
+  .split-list {grid-template-columns:1fr}
+}
 </style>
-
 </head>
 
 <body>
-
 <main class="app" style="max-width:720px">
 
 <header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">E</div>
+    <div>
+      <h1>HUD REMOTE</h1>
+      <p>후원 전송 및 방송 화면 제어</p>
+    </div>
+  </div>
 
-<div class="brand">
-
-<div class="brand-mark">E</div>
-
-<div><h1>HUD REMOTE</h1><p>후원 전송 및 방송 화면 제어</p></div>
-
-</div>
-
-<div class="status">
-
-<i class="dot" id="connDot"></i>
-
-<span id="connText">연결 확인 중</span>
-
-</div>
-
+  <div class="status">
+    <i class="dot" id="connDot"></i>
+    <span id="connText">연결 확인 중</span>
+  </div>
 </header>
 
 <nav class="tabs">
-
-<a href="/">관리자</a>
-
-<a href="/rank.html" target="_blank">순위표</a>
-
-<a href="/alert.html" target="_blank">알림 화면</a>
-
-<a href="/current.html" target="_blank">현재 시그</a>
-
-<a href="/next.html" target="_blank">다음 시그</a>
-
-<a class="active" href="/remote.html">리모컨</a>
-
+  <a href="/">관리자</a>
+  <a href="/rank.html" target="_blank">순위표</a>
+  <a href="/alert.html" target="_blank">알림 화면</a>
+  <a href="/current.html" target="_blank">현재 시그</a>
+  <a href="/next.html" target="_blank">다음 시그</a>
+  <a class="active" href="/remote.html">리모컨</a>
 </nav>
 
+<!-- 후원 전송 -->
 <section class="panel">
+  <h2>후원 전송</h2>
 
-<h2>후원 전송</h2>
+  <form id="remoteForm" class="stack">
 
-<form id="remoteForm" class="stack">
+    <label>후원자 이름
+      <input id="name" maxlength="30" placeholder="후원자 이름" required>
+    </label>
 
-<label>후원자 이름
+    <label>시그 선택
+      <select id="sig">
+        <option value="">일반 후원 (직접 점수 입력)</option>
+      </select>
+    </label>
 
-<input id="name" maxlength="30" placeholder="후원자 이름" required>
+    <div id="selectedSig" class="selected-sig" hidden>
+      <img id="sigImage" alt="">
+      <div>
+        <strong id="sigLabel"></strong>
+        <span id="sigPriceLabel"></span>
+      </div>
+    </div>
 
-</label>
+    <div class="field-grid">
+      <label>후원 점수
+        <input id="amount" type="number" min="1" value="10000" required>
+      </label>
 
-<label>시그 선택
+      <label>점수 반영 대상
+        <select id="bj">
+          <option value="">반영하지 않음</option>
+        </select>
+      </label>
+    </div>
 
-<select id="sig">
+    <div id="splitPanel" class="split-panel" hidden>
+      <div class="split-title">공동 점수 참여</div>
 
-<option value="">일반 후원 (직접 점수 입력)</option>
+      <p class="hint">
+        선택한 스트리머가 기준 대상입니다.
+        함께 점수를 나눌 스트리머를 선택하세요.
+      </p>
 
-</select>
+      <div id="splitList" class="split-list"></div>
+      <div id="splitPreview" class="split-preview"></div>
+    </div>
 
-</label>
+    <label>후원 메시지
+      <input id="message" maxlength="180" placeholder="메시지 (선택)">
+    </label>
 
-<div id="selectedSig" class="selected-sig" hidden>
+    <p id="sigMatchStatus" class="hint">
+      후원 점수를 입력하면 같은 가격의 시그를 자동 선택합니다.
+      시그를 직접 선택하는 기존 기능도 사용할 수 있습니다.
+      스트리머를 선택하면 전송 시 해당 점수에 자동 합산됩니다.
+    </p>
 
-<img id="sigImage" alt="">
+    <button type="submit" style="padding:16px">
+      후원 알림 보내기
+    </button>
+  </form>
+</section>
 
-<div><strong id="sigLabel"></strong><span id="sigPriceLabel"></span></div>
+<!-- 대기열 및 지난 시그 -->
+<section class="panel" style="margin-top:14px">
 
-</div>
+  <div class="panel-head">
+    <h2>시그 재생 대기열</h2>
+    <span class="pill" id="queueCount">0개 대기</span>
+  </div>
 
-<div class="field-grid">
+  <div id="queueCurrent" class="queue-current">
+    현재 재생: 없음
+  </div>
 
-<label>후원 점수
+  <div class="actions">
+    <button class="secondary" id="pauseQueue">대기열 일시정지</button>
+    <span class="pill" id="pauseState">재생 중</span>
+  </div>
 
-<input id="amount" type="number" min="1" value="10000" required>
+  <div id="queueList" class="queue-list">
+    <p class="empty">대기 중인 시그가 없습니다.</p>
+  </div>
 
-</label>
+  <p class="hint">
+    ↑ ↓ 버튼으로 대기 순서를 변경할 수 있습니다.
+    일시정지하면 현재 재생 중인 음악은 끝까지 재생되고,
+    이후 시그는 멈춘 채 대기합니다.
+  </p>
 
-<label>점수 반영 대상
+  <h3 style="margin:20px 0 10px">지난 시그 기록</h3>
 
-<select id="bj">
-
-<option value="">반영하지 않음</option>
-
-</select>
-
-</label>
-
-</div>
-
-<div id="splitPanel" class="split-panel" hidden>
-
-<div class="split-title">공동 점수 참여</div>
-
-<p class="hint">선택한 스트리머가 기준 대상입니다. 함께 점수를 나눌 스트리머를 선택하세요.</p>
-
-<div id="splitList" class="split-list"></div>
-
-<div id="splitPreview" class="split-preview"></div>
-
-</div>
-
-<label>후원 메시지
-
-<input id="message" maxlength="180" placeholder="메시지 (선택)">
-
-</label>
-
-<p id="sigMatchStatus" class="hint">
-
-후원 점수를 입력하면 같은 가격의 시그를 자동 선택합니다. 시그를 직접 선택하는 기존 기능도 사용할 수 있습니다. 스트리머를 선택하면 전송 시 해당 점수에 자동 합산됩니다.
-
-</p>
-
-<button type="submit" style="padding:16px">후원 알림 보내기</button>
-
-</form>
+  <div id="historyList" class="queue-list">
+    <p class="empty">완료된 시그가 없습니다.</p>
+  </div>
 
 </section>
 
+<!-- 초기화 관리 -->
 <section class="panel" style="margin-top:14px">
 
-<div class="panel-head">
+  <h2>시그 초기화 및 기록 관리</h2>
 
-<h2>시그 재생 대기열</h2>
+  <p class="hint">
+    초기화 작업은 되돌릴 수 없습니다.
+    실행 전에 내용을 확인해 주세요.
+  </p>
 
-<span class="pill" id="queueCount">0개 대기</span>
+  <div class="reset-panel">
 
-</div>
+    <button class="danger" id="resetCurrent">
+      현재 시그 초기화
+    </button>
 
-<div id="queueCurrent" class="queue-current">현재 재생: 없음</div>
+    <button class="danger" id="clearRemoteQueue">
+      대기열 전체 초기화
+    </button>
 
-<div class="actions">
+    <button class="danger" id="clearRemoteHistory">
+      지난 시그 기록 전체 초기화
+    </button>
 
-<button class="secondary" id="pauseQueue">대기열 일시정지</button>
-
-<span class="pill" id="pauseState">재생 중</span>
-
-</div>
-
-<div id="queueList" class="queue-list">
-
-<p class="empty">대기 중인 시그가 없습니다.</p>
-
-</div>
-
-<p class="hint">↑ ↓ 버튼으로 대기 순서를 변경할 수 있습니다. 일시정지하면 현재 재생 중인 음악은 끝까지 재생되고, 이후 시그는 멈춘 채 대기합니다.</p>
-
-<h3 style="margin:20px 0 10px">지난 시그 기록</h3>
-
-<div id="historyList" class="queue-list">
-
-<p class="empty">완료된 시그가 없습니다.</p>
-
-</div>
-
+  </div>
 </section>
 
+<!-- 방송 화면 제어 -->
 <section class="panel" style="margin-top:14px">
 
-<h2>방송 화면 제어</h2>
+  <h2>방송 화면 제어</h2>
 
-<div class="actions">
+  <div class="actions">
+    <button class="secondary" id="replay">마지막 알림 재생</button>
+    <button class="danger" id="stop">알림 중지</button>
+    <button class="secondary" id="refresh">데이터 새로고침</button>
+  </div>
 
-<button class="secondary" id="replay">마지막 알림 재생</button>
-
-<button class="danger" id="stop">알림 중지</button>
-
-<button class="secondary" id="refresh">데이터 새로고침</button>
-
-</div>
-
-<p class="hint">전송한 알림은 연결된 알림 화면에 실시간으로 표시됩니다.</p>
+  <p class="hint">
+    전송한 알림은 연결된 알림 화면에 실시간으로 표시됩니다.
+  </p>
 
 </section>
 
@@ -215,29 +231,28 @@
 <script src="/common.js"></script>
 
 <script>
-
 const H=HUD;
 
-let state={bjs:[],sigs:[],queue:[],current:null,history:[]};
+let state={
+  bjs:[],
+  sigs:[],
+  queue:[],
+  current:null,
+  history:[]
+};
 
 let selectedSplitIds=[];
-
 let previousBjId='';
 
+/* 공동 점수 미리보기 */
 function drawSplitPreview(){
-
   const panel=H.$("#splitPanel");
-
   const preview=H.$("#splitPreview");
-
   const mainId=H.$("#bj").value;
 
   if(!mainId){
-
     panel.hidden=true;
-
     return;
-
   }
 
   panel.hidden=false;
@@ -245,53 +260,53 @@ function drawSplitPreview(){
   const main=(state.bjs||[]).find(x=>x.id===mainId);
 
   const others=selectedSplitIds
-
     .map(id=>(state.bjs||[]).find(x=>x.id===id))
-
     .filter(Boolean);
 
   if(!main)return;
 
-  const participants=[main,...others.filter(x=>x.id!==main.id)];
+  const participants=[
+    main,
+    ...others.filter(x=>x.id!==main.id)
+  ];
 
-  const amount=Math.max(0,Number(H.$("#amount").value)||0);
+  const amount=Math.max(
+    0,
+    Number(H.$("#amount").value)||0
+  );
 
   const each=Math.floor(amount/participants.length);
-
   const remainder=amount-each*participants.length;
 
   preview.innerHTML=participants.map((person,index)=>{
-
     const share=each+(index===0?remainder:0);
 
-    return `<div>${H.esc(person.name)}${index===0?' (기준 대상)':''}: <strong>${H.money(share)}점</strong></div>`;
-
+    return `
+      <div>
+        ${H.esc(person.name)}${index===0?' (기준 대상)':''}:
+        <strong>${H.money(share)}점</strong>
+      </div>
+    `;
   }).join('')+
-
-  `<div style="border-top:1px solid rgba(150,150,150,.25);margin-top:8px;padding-top:8px">총 ${H.money(amount)}점 · ${participants.length}명 참여</div>`;
-
+  `
+    <div style="border-top:1px solid rgba(150,150,150,.25);margin-top:8px;padding-top:8px">
+      총 ${H.money(amount)}점 · ${participants.length}명 참여
+    </div>
+  `;
 }
 
+/* 공동 점수 선택 패널 */
 function drawSplitPanel(){
-
   const mainId=H.$("#bj").value;
-
   const panel=H.$("#splitPanel");
-
   const list=H.$("#splitList");
 
   if(!mainId){
-
     panel.hidden=true;
-
     list.innerHTML='';
-
     selectedSplitIds=[];
-
     previousBjId='';
-
     return;
-
   }
 
   panel.hidden=false;
@@ -299,409 +314,376 @@ function drawSplitPanel(){
   const others=(state.bjs||[]).filter(x=>x.id!==mainId);
 
   selectedSplitIds=selectedSplitIds.filter(id=>
-
     others.some(x=>x.id===id)
-
   );
 
   if(!others.length){
-
     list.innerHTML='<p class="hint">함께 참여할 다른 스트리머가 없습니다.</p>';
-
   }else{
-
     list.innerHTML=others.map(person=>`
-
       <label class="split-option">
-
         <input type="checkbox"
-
           data-split-id="${H.esc(person.id)}"
-
           ${selectedSplitIds.includes(person.id)?'checked':''}>
-
         <span>${H.esc(person.name)}</span>
-
       </label>
-
     `).join('');
-
   }
 
   drawSplitPreview();
-
 }
 
 H.$("#splitList").addEventListener("change",e=>{
-
   const input=e.target.closest("input[data-split-id]");
-
   if(!input)return;
 
   const id=input.dataset.splitId;
 
   if(input.checked){
-
-    if(!selectedSplitIds.includes(id))selectedSplitIds.push(id);
-
+    if(!selectedSplitIds.includes(id)){
+      selectedSplitIds.push(id);
+    }
   }else{
-
     selectedSplitIds=selectedSplitIds.filter(x=>x!==id);
-
   }
 
   drawSplitPreview();
-
 });
 
+/* 대기열 및 기록 표시 */
 function drawQueue(){
-
   const q=state.queue||[];
 
   H.$("#queueCount").textContent=q.length+"개 대기";
 
   H.$("#queueCurrent").textContent=state.current
-
     ?`현재 재생: ${state.current.name}님 · ${state.current.targetName||"미지정"} · ${state.current.sigName||"일반 후원"}`
-
     :"현재 재생: 없음";
 
-  H.$("#pauseQueue").textContent=state.paused?"대기열 재개":"대기열 일시정지";
+  H.$("#pauseQueue").textContent=
+    state.paused?"대기열 재개":"대기열 일시정지";
 
-  H.$("#pauseState").textContent=state.paused?"일시정지됨":"재생 중";
+  H.$("#pauseState").textContent=
+    state.paused?"일시정지됨":"재생 중";
 
   H.$("#queueList").innerHTML=q.length?q.map((e,i)=>`
-
     <div class="queue-row">
-
       <span class="queue-no">${i+1}</span>
 
       <div class="queue-meta">
-
         <strong>${H.esc(e.name)} → ${H.esc(e.targetName||"미지정")}</strong>
-
-        <small>${H.esc(e.sigName||"일반 후원")} · ${H.money(e.amount)}점 · 추가 ${new Date(e.enqueuedAt||Date.now()).toLocaleString("ko-KR",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}</small>
-
+        <small>
+          ${H.esc(e.sigName||"일반 후원")} ·
+          ${H.money(e.amount)}점 ·
+          추가 ${new Date(e.enqueuedAt||Date.now()).toLocaleString("ko-KR",{
+            month:"2-digit",
+            day:"2-digit",
+            hour:"2-digit",
+            minute:"2-digit"
+          })}
+        </small>
       </div>
 
       <button class="ghost" data-q-up="${i}" ${i===0?"disabled":""}>↑</button>
-
       <button class="ghost" data-q-down="${i}" ${i===q.length-1?"disabled":""}>↓</button>
-
       <button class="danger" data-q-del="${H.esc(e.id)}">취소</button>
-
     </div>
+  `).join(''):'<p class="empty">대기 중인 시그가 없습니다.</p>';
 
-  `).join(""):'<p class="empty">대기 중인 시그가 없습니다.</p>';
-
-  const hist=(state.history||[]).filter(x=>x.sig||x.audio||x.sigName).slice(0,40);
+  const hist=(state.history||[])
+    .filter(x=>x.sig||x.audio||x.sigName)
+    .slice(0,40);
 
   H.$("#historyList").innerHTML=hist.length?hist.map(e=>`
-
     <div class="queue-row">
-
       <div class="queue-meta">
-
         <strong>${H.esc(e.name)}님 · ${H.esc(e.targetName||'미지정')}</strong>
-
-        <small>${H.esc(e.sigName||'시그')} · ${H.money(e.amount)}점 · 추가 ${new Date(e.enqueuedAt||e.completedAt||Date.now()).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}</small>
-
+        <small>
+          ${H.esc(e.sigName||'시그')} ·
+          ${H.money(e.amount)}점 ·
+          추가 ${new Date(e.enqueuedAt||e.completedAt||Date.now()).toLocaleString('ko-KR',{
+            month:'2-digit',
+            day:'2-digit',
+            hour:'2-digit',
+            minute:'2-digit'
+          })}
+        </small>
       </div>
 
-      <button class="secondary" data-history-replay="${H.esc(e.id)}">대기열에 다시 추가</button>
-
+      <button class="secondary" data-history-replay="${H.esc(e.id)}">
+        대기열에 다시 추가
+      </button>
     </div>
-
   `).join(''):'<p class="empty">완료된 시그가 없습니다.</p>';
-
 }
 
+/* 서버 상태 반영 */
 function load(s){
-
   const oldBjId=H.$("#bj").value;
 
   state=s;
 
   const validIds=new Set((s.bjs||[]).map(x=>x.id));
 
-  selectedSplitIds=selectedSplitIds.filter(id=>validIds.has(id));
+  selectedSplitIds=selectedSplitIds.filter(id=>
+    validIds.has(id)
+  );
 
-  H.$("#bj").innerHTML='<option value="">반영하지 않음</option>'+
+  H.$("#bj").innerHTML=
+    '<option value="">반영하지 않음</option>'+
+    (s.bjs||[]).map(b=>
+      `<option value="${H.esc(b.id)}">${H.esc(b.name)}</option>`
+    ).join("");
 
-    (s.bjs||[]).map(b=>`<option value="${H.esc(b.id)}">${H.esc(b.name)}</option>`).join("");
-
-  if(oldBjId&&validIds.has(oldBjId))H.$("#bj").value=oldBjId;
+  if(oldBjId&&validIds.has(oldBjId)){
+    H.$("#bj").value=oldBjId;
+  }
 
   drawQueue();
 
   const sigs=s.sigs||[];
-
   const oldSigId=H.$("#sig").value;
 
-  H.$("#sig").innerHTML='<option value="">일반 후원 (직접 점수 입력)</option>'+
+  H.$("#sig").innerHTML=
+    '<option value="">일반 후원 (직접 점수 입력)</option>'+
+    sigs.map(x=>
+      `<option value="${H.esc(x.id)}">${H.esc(x.name)} · ${H.money(x.price)}점</option>`
+    ).join("");
 
-    sigs.map(x=>`<option value="${H.esc(x.id)}">${H.esc(x.name)} · ${H.money(x.price)}점</option>`).join("");
-
-  if(oldSigId&&sigs.some(x=>x.id===oldSigId))H.$("#sig").value=oldSigId;
+  if(oldSigId&&sigs.some(x=>x.id===oldSigId)){
+    H.$("#sig").value=oldSigId;
+  }
 
   drawSplitPanel();
-
 }
 
+/* 시그 직접 선택 */
 function selectSig(){
-
-  const sig=(state.sigs||[]).find(s=>s.id===H.$("#sig").value);
+  const sig=(state.sigs||[]).find(
+    s=>s.id===H.$("#sig").value
+  );
 
   if(!sig){
-
     H.$("#selectedSig").hidden=true;
-
     return;
-
   }
 
   H.$("#amount").value=Number(sig.price)||0;
 
   H.$("#selectedSig").hidden=false;
-
   H.$("#sigImage").src=sig.url;
-
   H.$("#sigLabel").textContent=sig.name;
-
   H.$("#sigPriceLabel").textContent=H.money(sig.price)+"점";
 
   drawSplitPreview();
-
 }
 
+/* 가격으로 시그 자동 선택 */
 function matchSigByAmount(){
-
   const amount=Number(H.$("#amount").value);
 
-  const matches=(state.sigs||[]).filter(s=>Number(s.price)===amount);
+  const matches=(state.sigs||[]).filter(
+    s=>Number(s.price)===amount
+  );
 
   const status=H.$("#sigMatchStatus");
 
   if(!amount){
-
-    status.textContent="후원 점수를 입력하면 같은 가격의 시그를 자동 선택합니다.";
+    status.textContent=
+      "후원 점수를 입력하면 같은 가격의 시그를 자동 선택합니다.";
 
     status.style.color="";
-
     drawSplitPreview();
-
     return;
-
   }
 
   if(matches.length>1){
-
     H.$("#sig").value="";
-
     H.$("#selectedSig").hidden=true;
 
-    status.textContent="오류: 같은 가격의 시그가 "+matches.length+"개 있습니다. 시그 가격을 구분해 주세요.";
+    status.textContent=
+      "오류: 같은 가격의 시그가 "+matches.length+
+      "개 있습니다. 시그 가격을 구분해 주세요.";
 
     status.style.color="#d94841";
-
     drawSplitPreview();
-
     return;
-
   }
 
   if(matches.length===1){
-
     const sig=matches[0];
 
     H.$("#sig").value=sig.id;
-
     H.$("#selectedSig").hidden=false;
-
     H.$("#sigImage").src=sig.url;
-
     H.$("#sigLabel").textContent=sig.name;
-
     H.$("#sigPriceLabel").textContent=H.money(sig.price)+"점";
 
     status.textContent="자동 선택된 시그: "+sig.name;
-
     status.style.color="#218653";
-
   }else{
-
     H.$("#sig").value="";
-
     H.$("#selectedSig").hidden=true;
 
-    status.textContent="일치하는 시그가 없습니다. 일반 후원으로 처리됩니다.";
+    status.textContent=
+      "일치하는 시그가 없습니다. 일반 후원으로 처리됩니다.";
 
     status.style.color="";
-
   }
 
   drawSplitPreview();
-
 }
 
+/* 초기 연결 */
 H.askKey();
 
 H.api("/api/state")
-
   .then(load)
-
   .catch(e=>H.toast(e.message,true));
 
 H.connect(load,null,ok=>{
-
   H.$("#connDot").classList.toggle("on",ok);
-
-  H.$("#connText").textContent=ok?"실시간 연결됨":"연결 재시도 중";
-
+  H.$("#connText").textContent=
+    ok?"실시간 연결됨":"연결 재시도 중";
 });
 
+/* 입력 이벤트 */
 H.$("#sig").onchange=selectSig;
 
-H.$("#amount").addEventListener("input",matchSigByAmount);
+H.$("#amount").addEventListener(
+  "input",
+  matchSigByAmount
+);
 
 H.$("#bj").addEventListener("change",()=>{
-
   const currentId=H.$("#bj").value;
 
   if(currentId!==previousBjId){
-
     selectedSplitIds=[];
-
     previousBjId=currentId;
-
   }
 
   drawSplitPanel();
-
 });
 
+/* 후원 전송 */
 H.$("#remoteForm").onsubmit=async e=>{
-
   e.preventDefault();
 
   const bjId=H.$("#bj").value;
 
-  const sig=(state.sigs||[]).find(s=>s.id===H.$("#sig").value);
+  const sig=(state.sigs||[]).find(
+    s=>s.id===H.$("#sig").value
+  );
 
-  const amount=sig?Number(sig.price):Number(H.$("#amount").value);
+  const amount=sig
+    ?Number(sig.price)
+    :Number(H.$("#amount").value);
 
-  const matches=(state.sigs||[]).filter(s=>Number(s.price)===amount);
+  const matches=(state.sigs||[]).filter(
+    s=>Number(s.price)===amount
+  );
 
-  if(matches.length>1)return H.toast("같은 가격의 시그가 여러 개 있습니다. 관리자에서 가격을 구분해 주세요.",true);
+  if(matches.length>1){
+    return H.toast(
+      "같은 가격의 시그가 여러 개 있습니다. 관리자에서 가격을 구분해 주세요.",
+      true
+    );
+  }
 
-  if(!amount||amount<1)return H.toast("후원 점수를 확인하세요.",true);
+  if(!amount||amount<1){
+    return H.toast("후원 점수를 확인하세요.",true);
+  }
 
-  const splitBjIds=bjId?selectedSplitIds.filter(id=>id!==bjId):[];
+  const splitBjIds=bjId
+    ?selectedSplitIds.filter(id=>id!==bjId)
+    :[];
 
   try{
-
     await H.api("/api/donation",{
-
       method:"POST",
-
       body:JSON.stringify({
-
         name:H.$("#name").value,
-
         amount,
-
         message:H.$("#message").value,
-
         bjId,
-
         addToBoard:!!bjId,
-
         sigId:sig?.id||"",
-
         splitBjIds
-
       })
-
     });
 
     H.toast("후원 알림을 전송했습니다.");
 
     H.$("#message").value="";
-
     selectedSplitIds=[];
-
     drawSplitPanel();
 
   }catch(err){
-
     H.toast(err.message,true);
-
   }
-
 };
 
-H.$("#replay").onclick=()=>H.api("/api/replay",{method:"POST"})
+/* 마지막 알림 재생 */
+H.$("#replay").onclick=()=>H.api(
+  "/api/replay",
+  {method:"POST"}
+)
+.then(()=>H.toast("재생 요청 완료"))
+.catch(e=>H.toast(e.message,true));
 
-  .then(()=>H.toast("재생 요청 완료"))
+/* 알림 중지 */
+H.$("#stop").onclick=()=>H.api(
+  "/api/alert/stop",
+  {method:"POST"}
+)
+.then(()=>H.toast("알림 중지 요청 완료"))
+.catch(e=>H.toast(e.message,true));
 
-  .catch(e=>H.toast(e.message,true));
+/* 대기열 일시정지 / 재개 */
+H.$("#pauseQueue").onclick=()=>H.api(
+  "/api/queue/pause",
+  {
+    method:"POST",
+    body:JSON.stringify({paused:!state.paused})
+  }
+).catch(e=>H.toast(e.message,true));
 
-H.$("#stop").onclick=()=>H.api("/api/alert/stop",{method:"POST"})
-
-  .then(()=>H.toast("알림 중지 요청 완료"))
-
-  .catch(e=>H.toast(e.message,true));
-
-H.$("#pauseQueue").onclick=()=>H.api("/api/queue/pause",{
-
-  method:"POST",
-
-  body:JSON.stringify({paused:!state.paused})
-
-}).catch(e=>H.toast(e.message,true));
-
+/* 지난 시그 다시 대기열에 추가 */
 H.$("#historyList").onclick=async e=>{
-
   const b=e.target.closest("button[data-history-replay]");
-
   if(!b)return;
 
   try{
-
-    await H.api("/api/queue/replay/"+encodeURIComponent(b.dataset.historyReplay),{method:"POST"});
+    await H.api(
+      "/api/queue/replay/"+encodeURIComponent(b.dataset.historyReplay),
+      {method:"POST"}
+    );
 
     H.toast("지난 시그를 대기열에 추가했습니다.");
-
   }catch(err){
-
     H.toast(err.message,true);
-
   }
-
 };
 
+/* 대기열 순서 변경 및 개별 취소 */
 H.$("#queueList").onclick=async e=>{
-
   const b=e.target.closest("button");
-
   if(!b)return;
 
   const q=[...(state.queue||[])];
-
   const i=Number(b.dataset.qUp??b.dataset.qDown);
 
   try{
-
     if(b.dataset.qDel){
-
-      await H.api("/api/queue/"+encodeURIComponent(b.dataset.qDel),{method:"DELETE"});
-
+      await H.api(
+        "/api/queue/"+encodeURIComponent(b.dataset.qDel),
+        {method:"DELETE"}
+      );
       return;
-
     }
 
     if(Number.isInteger(i)){
-
       const j=b.dataset.qUp!==undefined?i-1:i+1;
 
       if(j<0||j>=q.length)return;
@@ -709,31 +691,107 @@ H.$("#queueList").onclick=async e=>{
       [q[i],q[j]]=[q[j],q[i]];
 
       await H.api("/api/queue/reorder",{
-
         method:"POST",
-
-        body:JSON.stringify({ids:q.map(x=>x.id)})
-
+        body:JSON.stringify({
+          ids:q.map(x=>x.id)
+        })
       });
-
     }
 
   }catch(err){
-
     H.toast(err.message,true);
-
   }
-
 };
 
+/* 데이터 새로고침 */
 H.$("#refresh").onclick=()=>H.api("/api/state")
-
   .then(load)
-
   .then(()=>H.toast("데이터 새로고침 완료"))
-
   .catch(e=>H.toast(e.message,true));
 
+/* 현재 시그 초기화 */
+H.$("#resetCurrent").onclick=async()=>{
+  if(!state.current){
+    return H.toast("현재 재생 중인 시그가 없습니다.");
+  }
+
+  if(!confirm(
+    "현재 재생 중인 시그를 종료할까요?\n"+
+    "다음 대기 시그가 있다면 이어서 재생됩니다."
+  )){
+    return;
+  }
+
+  try{
+    await H.api("/api/alert/stop",{
+      method:"POST",
+      body:"{}"
+    });
+
+    H.toast("현재 시그를 종료했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+
+/* 대기열 전체 초기화 */
+H.$("#clearRemoteQueue").onclick=async()=>{
+  const count=(state.queue||[]).length;
+
+  if(!count){
+    return H.toast("대기열이 이미 비어 있습니다.");
+  }
+
+  if(!confirm(
+    `대기 중인 시그 ${count}개를 전부 삭제할까요?\n`+
+    "현재 재생 중인 시그에는 영향을 주지 않습니다."
+  )){
+    return;
+  }
+
+  try{
+    const d=await H.api("/api/queue/clear",{
+      method:"POST",
+      body:"{}"
+    });
+
+    if(d.state)load(d.state);
+
+    H.toast("대기열을 초기화했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+
+/* 지난 시그 기록 전체 초기화 */
+H.$("#clearRemoteHistory").onclick=async()=>{
+  const count=(state.history||[]).length;
+
+  if(!count){
+    return H.toast("지난 시그 기록이 이미 비어 있습니다.");
+  }
+
+  if(!confirm(
+    `지난 시그 기록 ${count}개를 전부 삭제할까요?\n`+
+    "삭제한 기록은 복구할 수 없습니다."
+  )){
+    return;
+  }
+
+  try{
+    const d=await H.api("/api/history/clear",{
+      method:"POST",
+      body:"{}"
+    });
+
+    if(d.state)load(d.state);
+
+    H.toast("지난 시그 기록을 초기화했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
 </script>
+
 </body>
-</html> 
+</html>
