@@ -6,7 +6,7 @@
 <title>시그헌터 컨트롤패널</title>
 <link rel="stylesheet" href="/base.css">
 <style>
-.control-wrap{max-width:1100px;margin:auto}.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.settings-grid label{display:grid;gap:7px}.color-field{display:flex;align-items:center;gap:10px}.color-field input[type=color]{width:58px;height:42px;padding:3px}.tile-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.tile-edit{padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);display:grid;gap:9px}.tile-edit-head{display:flex;justify-content:space-between;align-items:center;font-weight:800}.tile-edit select{min-width:0}.tile-edit label{display:flex;align-items:center;gap:8px}.tile-edit input[type=checkbox]{width:18px;height:18px}.button-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.preview-grid{display:grid;grid-template-columns:repeat(var(--preview-cols,5),minmax(0,1fr));gap:5px;margin-top:14px}.preview-tile{aspect-ratio:16/9;border:3px solid var(--pc);border-radius:var(--pr);overflow:hidden;background:var(--pb);position:relative}.preview-tile img{width:100%;height:100%;object-fit:cover}.preview-tile span{position:absolute;inset:auto 0 0;padding:4px;background:#000b;font-size:11px;font-weight:800}.hint-line{font-size:13px;color:var(--muted,#888);line-height:1.6}@media(max-width:600px){.settings-grid,.tile-editor{grid-template-columns:1fr}}
+.control-wrap{max-width:1100px;margin:auto}.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.settings-grid label{display:grid;gap:7px}.color-field{display:flex;align-items:center;gap:10px}.color-field input[type=color]{width:58px;height:42px;padding:3px}.tile-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.tile-edit{padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);display:grid;gap:9px}.tile-edit-head{display:flex;justify-content:space-between;align-items:center;font-weight:800}.tile-edit select{min-width:0}.tile-edit label{display:flex;align-items:center;gap:8px}.tile-edit input[type=checkbox]{width:18px;height:18px}.button-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.preview-grid{display:grid;grid-template-columns:repeat(var(--preview-cols,5),minmax(0,1fr));gap:5px;margin-top:14px}.preview-tile{aspect-ratio:16/9;border:3px solid var(--pc);border-radius:var(--pr);overflow:hidden;background:var(--pb);position:relative}.preview-tile img{width:100%;height:100%;object-fit:cover}.preview-tile span{position:absolute;inset:auto 0 0;padding:4px 6px;background:#000b;font-size:11px;font-weight:800}.hint-line{font-size:13px;color:var(--muted,#888);line-height:1.6}@media(max-width:600px){.settings-grid,.tile-editor{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -38,7 +38,30 @@ function payload(tiles=draftTiles()){const rows=Math.max(1,Math.min(20,Number($(
 function drawEditors(source){const n=getCount(),base=source||draftTiles(),old=Array.from({length:n},(_,i)=>base[i]||savedTiles[i]||{sigId:'',soldOut:false});const opts='<option value="">시그 선택</option>'+(state.sigs||[]).map(s=>`<option value="${H.esc(s.id)}">${H.esc(s.name)} · ${H.money(s.price)}점</option>`).join('');$('#tileEditor').innerHTML=old.map((t,i)=>`<div class="tile-edit"><div class="tile-edit-head"><span>${i+1}번 칸</span><span class="muted small">${t.soldOut?'품절':'판매 중'}</span></div><select data-sig="${i}">${opts}</select><label><input type="checkbox" data-sold="${i}" ${t.soldOut?'checked':''}> SOLD OUT 즉시 표시</label></div>`).join('');old.forEach((t,i)=>{const el=$(`[data-sig="${i}"]`);if(el)el.value=t.sigId||'';});drawPreview();}
 function drawPreview(){const p=payload(),map=new Map((state.sigs||[]).map(s=>[String(s.id),s]));$('#preview').style.setProperty('--preview-cols',p.columns);$('#preview').style.setProperty('--pc',p.borderColor);$('#preview').style.setProperty('--pr',p.radius+'px');$('#preview').style.setProperty('--pb',p.tileBackground);$('#preview').innerHTML=p.tiles.map(t=>{const sig=map.get(String(t.sigId));return `<div class="preview-tile">${sig?.url?`<img src="${H.esc(sig.url)}">`:''}<span>${H.esc(sig?.name||'미선택')}${t.soldOut?' · SOLD OUT':''}</span></div>`;}).join('');}
 async function saveAll(tiles=draftTiles(),msg='설정을 저장했습니다.'){try{const d=await H.api('/api/sig-hunter',{method:'PUT',body:JSON.stringify(payload(tiles))});if(d.state)load(d.state);H.toast(msg);}catch(e){H.toast(e.message,true);}}
-function load(s){const incoming=s?.sigHunter||{};const serverTiles=incoming.tiles||[];const serverTilesChanged=JSON.stringify(serverTiles)!==JSON.stringify(savedTiles);const rollFinished=!!state.sigHunter?.rolling&&!incoming.rolling;const useServerTiles=serverTilesChanged||rollFinished;const draft=(!useServerTiles&&$('#tileEditor').children.length)?draftTiles():null;state=s;const c=cfg();$('#rows').value=c.rows||2;$('#columns').value=c.columns||5;$('#count').value=c.count||10;$('#borderWidth').value=c.borderWidth||3;$('#gap').value=c.gap??6;$('#radius').value=c.radius??8;$('#borderColor').value=c.borderColor||'#7aa7ff';$('#tileBackground').value=c.tileBackground||'#171b28';$('#borderColorText').textContent=$('#borderColor').value;$('#tileBackgroundText').textContent=$('#tileBackground').value;savedTiles=(c.tiles||[]).map(t=>({...t}));const merged=draft?Array.from({length:getCount()},(_,i)=>({sigId:draft[i]?.sigId||'',soldOut:!!savedTiles[i]?.soldOut})):savedTiles;drawEditors(merged);}
+let firstLoad=true,lastRenderedSignature='';
+function load(s){
+  if(!s)return;
+  const incoming=s.sigHunter||{},incomingTiles=incoming.tiles||[];
+  const signature=JSON.stringify({tiles:incomingTiles,count:incoming.count,rows:incoming.rows,columns:incoming.columns,borderColor:incoming.borderColor,borderWidth:incoming.borderWidth,gap:incoming.gap,radius:incoming.radius,tileBackground:incoming.tileBackground,sigs:(s.sigs||[]).map(x=>[x.id,x.name,x.price,x.url])});
+  const shouldRender=firstLoad||signature!==lastRenderedSignature;
+  const wasRolling=!!state.sigHunter?.rolling;
+  state=s;
+  if(!shouldRender)return;
+  const c=cfg();
+  // 서버 설정이 실제로 바뀐 경우에만 입력 컨트롤을 다시 그립니다.
+  // 주기적 상태 동기화가 select 팝업을 닫거나 수동 선택을 방해하지 않도록 합니다.
+  const serverTilesChanged=JSON.stringify(incomingTiles)!==JSON.stringify(savedTiles);
+  const rollFinished=wasRolling&&!c.rolling;
+  const preserveDraft=!firstLoad&&!serverTilesChanged&&!rollFinished&&$('#tileEditor').children.length>0;
+  const draft=preserveDraft?draftTiles():null;
+  $('#rows').value=c.rows||2;$('#columns').value=c.columns||5;$('#count').value=c.count||10;
+  $('#borderWidth').value=c.borderWidth||3;$('#gap').value=c.gap??6;$('#radius').value=c.radius??8;
+  $('#borderColor').value=c.borderColor||'#7aa7ff';$('#tileBackground').value=c.tileBackground||'#171b28';
+  $('#borderColorText').textContent=$('#borderColor').value;$('#tileBackgroundText').textContent=$('#tileBackground').value;
+  savedTiles=(c.tiles||[]).map(t=>({...t}));
+  const merged=draft?Array.from({length:getCount()},(_,i)=>({sigId:draft[i]?.sigId||'',soldOut:!!savedTiles[i]?.soldOut})):savedTiles;
+  drawEditors(merged);firstLoad=false;lastRenderedSignature=signature;
+}
 ['rows','columns'].forEach(id=>$('#'+id).addEventListener('change',()=>{let r=Math.max(1,Math.min(20,Number($('#rows').value)||1)),c=Math.max(1,Math.min(20,Number($('#columns').value)||1));if(r*c>20){if(id==='rows')r=Math.max(1,Math.floor(20/c));else c=Math.max(1,Math.floor(20/r));$('#rows').value=r;$('#columns').value=c;H.toast('시그헌터는 최대 20칸까지 설정할 수 있어.');}$('#count').value=getCount();drawEditors();}));
 $('#tileEditor').addEventListener('change',async e=>{const t=e.target;if(t.matches('[data-sold]')){const index=Number(t.dataset.sold);try{const d=await H.api('/api/sig-hunter/sold',{method:'POST',body:JSON.stringify({index,soldOut:t.checked})});if(d.state){state=d.state;savedTiles=(state.sigHunter?.tiles||[]).map(x=>({...x}));}H.toast(t.checked?'품절 표시를 즉시 반영했습니다.':'품절 표시를 해제했습니다.');}catch(err){t.checked=!t.checked;H.toast(err.message,true);}drawPreview();}else if(t.matches('[data-sig]')){drawPreview();}});
 ['borderColor','tileBackground'].forEach(id=>$('#'+id).addEventListener('input',()=>{$('#'+id+'Text').textContent=$('#'+id).value;drawPreview();}));
@@ -48,7 +71,7 @@ async function reveal(mode){const tiles=mode==='preset'?draftTiles():undefined;i
 $('#presetReveal').onclick=()=>reveal('preset');$('#randomize').onclick=()=>reveal('random');$('#openDisplay').onclick=()=>window.open('/sig-hunter.html','_blank');
 H.askKey();H.api('/api/state').then(load).catch(e=>H.toast(e.message,true));H.connect(load,null,ok=>{$('#connDot').classList.toggle('on',ok);$('#connText').textContent=ok?'실시간 연결됨':'연결 재시도 중';});
 // 랜덤 추첨 완료 결과가 리모트 패널의 슬롯/미리보기에 반드시 반영되도록 동기화
-let hunterSyncBusy=false;setInterval(async()=>{if(hunterSyncBusy)return;hunterSyncBusy=true;try{const latest=await H.api('/api/state');if(latest?.sigHunter)load(latest);}catch(e){}finally{hunterSyncBusy=false;}},800);
+let hunterSyncBusy=false;setInterval(async()=>{if(hunterSyncBusy)return;hunterSyncBusy=true;try{const latest=await H.api('/api/state');if(latest?.sigHunter)load(latest);}catch(e){}finally{hunterSyncBusy=false;}},1200);
 </script>
 </body>
 </html>
