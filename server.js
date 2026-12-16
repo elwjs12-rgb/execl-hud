@@ -425,14 +425,12 @@ async function initializeSupabase() {
   }
 
   try {
-    // 1. 저장된 전체 HUD 상태 불러오기
     const remoteState = await loadStateFromSupabase();
 
     if (remoteState) {
       state = normalizeState(remoteState);
       console.log('Supabase HUD 상태 불러오기 완료');
     } else {
-      // 최초 실행: 기존 data.json 데이터를 Supabase로 이전
       console.log('Supabase HUD 데이터가 없습니다. 최초 저장을 진행합니다.');
 
       state = normalizeState(state);
@@ -453,10 +451,8 @@ async function initializeSupabase() {
       console.log('기존 HUD 데이터 최초 이전 완료');
     }
 
-    // 2. 상태 저장 활성화
     supabaseStateReady = true;
 
-    // 3. 시그 목록은 기존 hud_sigs 테이블에서 불러오기
     let remoteSigs = await loadSigsFromDatabase();
 
     if (remoteSigs.length === 0 && state.sigs.length > 0) {
@@ -514,7 +510,6 @@ app.put('/api/state', (req, res) => {
     state.settings = { ...state.settings, ...b.settings };
   }
 
-  // 전체 스트리머 보관함
   if (Array.isArray(b.streamers)) {
     const oldById = new Map(
       state.streamers.map(x => [String(x.id), x])
@@ -542,7 +537,6 @@ app.put('/api/state', (req, res) => {
       .filter(x => x.name);
   }
 
-  // 현재 순위표
   if (Array.isArray(b.bjs)) {
     const oldById = new Map(
       state.bjs.map(x => [String(x.id), x])
@@ -581,7 +575,6 @@ app.put('/api/state', (req, res) => {
       .filter(Boolean);
   }
 
-  // 프리셋
   if (Array.isArray(b.bjsPresets)) {
     state.bjsPresets = b.bjsPresets
       .slice(0, 50)
@@ -616,6 +609,38 @@ app.put('/api/state', (req, res) => {
 
   push();
   res.json({ ok: true, state });
+});
+
+// ==============================
+// 스트리머별 점수 초기화
+// ==============================
+
+app.post('/api/streamers/:id/reset', (req, res) => {
+  const sid = String(req.params.id);
+
+  const streamer = state.streamers.find(s => s.id === sid);
+
+  if (!streamer) {
+    return res.status(404).json({
+      error: '스트리머를 찾을 수 없습니다.'
+    });
+  }
+
+  streamer.amount = 0;
+
+  const active = state.bjs.find(b => b.id === sid);
+
+  if (active) {
+    active.amount = 0;
+  }
+
+  push();
+
+  res.json({
+    ok: true,
+    streamer,
+    state
+  });
 });
 
 // ==============================
@@ -719,7 +744,6 @@ app.delete('/api/presets/:id', (req, res) => {
   res.json({ ok: true, state });
 });
 
-// 프리셋 적용: 전체 보관함은 유지하고 순위표만 교체
 app.post('/api/presets/:id/load', (req, res) => {
   const preset = state.bjsPresets.find(
     p => p.id === req.params.id
@@ -762,7 +786,6 @@ app.post('/api/presets/:id/load', (req, res) => {
   res.json({ ok: true, state });
 });
 
-// 전체 보관함에서 스트리머 삭제
 app.delete('/api/streamers/:id', (req, res) => {
   const sid = String(req.params.id);
 
@@ -815,12 +838,7 @@ app.post('/api/upload', raw, async (req, res) => {
       });
     }
 
-    const [extension, contentType] = info;
-
-    if (
-      extension === 'mp3' &&
-      req.body.length > 25 * 1024 * 1024
-    ) {
+    if (info[0] === 'mp3' && req.body.length > 25 * 1024 * 1024) {
       return res.status(413).json({
         error: 'MP3 파일은 25MB 이하로 올려주세요.'
       });
@@ -829,14 +847,14 @@ app.post('/api/upload', raw, async (req, res) => {
     if (supabaseEnabled()) {
       const url = await uploadToSupabase(
         req.body,
-        contentType,
-        extension
+        info[1],
+        info[0]
       );
 
       return res.json({ ok: true, url });
     }
 
-    const filename = `${id()}.${extension}`;
+    const filename = `${id()}.${info[0]}`;
 
     fs.writeFileSync(
       path.join(UP, filename),
@@ -1061,6 +1079,48 @@ app.post('/api/donation', (req, res) => {
     state
   });
 });
+
+// ==============================
+// 대기열 전체 비우기
+// 현재 재생 중인 시그는 유지
+// ==============================
+
+app.post('/api/queue/clear', (req, res) => {
+  const count = state.queue.length;
+
+  state.queue = [];
+
+  push();
+
+  res.json({
+    ok: true,
+    cleared: count,
+    state
+  });
+});
+
+// ==============================
+// 지난 시그 기록 전체 삭제
+// 현재 시그와 대기열은 유지
+// ==============================
+
+app.post('/api/history/clear', (req, res) => {
+  const count = state.history.length;
+
+  state.history = [];
+
+  push();
+
+  res.json({
+    ok: true,
+    cleared: count,
+    state
+  });
+});
+
+// ==============================
+// 대기열 순서 변경
+// ==============================
 
 app.post('/api/queue/reorder', (req, res) => {
   const ids = Array.isArray(req.body?.ids)
