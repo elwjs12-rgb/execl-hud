@@ -43,7 +43,17 @@ const initial = () => ({
   queue: [],
   current: null,
   paused: false,
-  history: []
+  history: [],
+  sigHunter: {
+    count: 10,
+    borderColor: '#7aa7ff',
+    borderWidth: 3,
+    gap: 6,
+    radius: 8,
+    tileBackground: '#171b28',
+    tiles: [],
+    rolling: false
+  }
 });
 
 let state = initial();
@@ -94,7 +104,20 @@ function normalizeState(raw) {
     queue: Array.isArray(old.queue) ? old.queue : [],
     current: old.current || null,
     paused: !!old.paused,
-    history: Array.isArray(old.history) ? old.history : []
+    history: Array.isArray(old.history) ? old.history : [],
+    sigHunter: {
+      count: Math.max(1, Math.min(20, Number(old.sigHunter?.count) || 10)),
+      borderColor: /^#[0-9a-fA-F]{6}$/.test(old.sigHunter?.borderColor || '') ? old.sigHunter.borderColor : '#7aa7ff',
+      borderWidth: Math.max(1, Math.min(12, Number(old.sigHunter?.borderWidth) || 3)),
+      gap: Math.max(0, Math.min(24, Number(old.sigHunter?.gap) || 6)),
+      radius: Math.max(0, Math.min(30, Number(old.sigHunter?.radius) || 8)),
+      tileBackground: /^#[0-9a-fA-F]{6}$/.test(old.sigHunter?.tileBackground || '') ? old.sigHunter.tileBackground : '#171b28',
+      tiles: Array.isArray(old.sigHunter?.tiles) ? old.sigHunter.tiles.slice(0, 20).map(t => ({
+        sigId: String(t?.sigId || ''),
+        soldOut: !!t?.soldOut
+      })) : [],
+      rolling: false
+    }
   };
 
   next.streamers = next.streamers
@@ -609,6 +632,82 @@ app.put('/api/state', (req, res) => {
 
   push();
   res.json({ ok: true, state });
+});
+
+// ==============================
+// 시그헌터 설정 및 랜덤 추첨
+// ==============================
+
+app.put('/api/sig-hunter', (req, res) => {
+  const body = req.body || {};
+  const count = Math.max(1, Math.min(20, Number(body.count) || 10));
+  const validSigIds = new Set(state.sigs.map(sig => String(sig.id)));
+
+  const tiles = Array.from({ length: count }, (_, index) => {
+    const old = Array.isArray(body.tiles) ? body.tiles[index] : null;
+    const sigId = String(old?.sigId || '');
+    return {
+      sigId: validSigIds.has(sigId) ? sigId : '',
+      soldOut: !!old?.soldOut
+    };
+  });
+
+  state.sigHunter = {
+    ...state.sigHunter,
+    count,
+    borderColor: /^#[0-9a-fA-F]{6}$/.test(body.borderColor || '') ? body.borderColor : state.sigHunter.borderColor,
+    borderWidth: Math.max(1, Math.min(12, Number(body.borderWidth) || 3)),
+    gap: Math.max(0, Math.min(24, Number(body.gap) || 0)),
+    radius: Math.max(0, Math.min(30, Number(body.radius) || 0)),
+    tileBackground: /^#[0-9a-fA-F]{6}$/.test(body.tileBackground || '') ? body.tileBackground : state.sigHunter.tileBackground,
+    tiles,
+    rolling: false
+  };
+
+  push();
+  res.json({ ok: true, state });
+});
+
+app.post('/api/sig-hunter/roll', (req, res) => {
+  if (state.sigHunter.rolling) {
+    return res.status(409).json({ error: '이미 랜덤 추첨이 진행 중입니다.' });
+  }
+  if (!state.sigs.length) {
+    return res.status(400).json({ error: '랜덤으로 배치할 등록 시그가 없습니다.' });
+  }
+
+  state.sigHunter.rolling = true;
+  push();
+  res.json({ ok: true, state, duration: 2600 });
+
+  setTimeout(() => {
+    const pool = [...state.sigs];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    const count = state.sigHunter.count;
+    const picked = [];
+    while (picked.length < count && pool.length) {
+      picked.push(pool.shift());
+      if (!pool.length && picked.length < count) {
+        const refill = [...state.sigs];
+        for (let i = refill.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [refill[i], refill[j]] = [refill[j], refill[i]];
+        }
+        pool.push(...refill);
+      }
+    }
+
+    state.sigHunter.tiles = Array.from({ length: count }, (_, i) => ({
+      sigId: picked[i]?.id || '',
+      soldOut: false
+    }));
+    state.sigHunter.rolling = false;
+    push();
+  }, 2600);
 });
 
 // ==============================
