@@ -1,4 +1,3 @@
-
 const express = require('express');
 const http = require('http');
 const path = require('path');
@@ -33,6 +32,7 @@ const initial = () => ({
     sortMode: 'amount'
   },
   bjs: [],
+  bjsPresets: [],
   teams: [],
   alerts: [],
   sigs: [],
@@ -51,6 +51,7 @@ try {
     ...old,
     settings: { ...state.settings, ...old.settings },
     bjs: Array.isArray(old.bjs) ? old.bjs : [],
+    bjsPresets: Array.isArray(old.bjsPresets) ? old.bjsPresets : [],
     teams: Array.isArray(old.teams) ? old.teams : [],
     alerts: Array.isArray(old.alerts) ? old.alerts : [],
     sigs: Array.isArray(old.sigs) ? old.sigs : [],
@@ -60,6 +61,25 @@ try {
     history: Array.isArray(old.history) ? old.history : []
   };
 } catch {}
+
+// 기존 데이터의 고정값 및 프리셋 형식을 정리합니다.
+state.bjs = state.bjs.map(b => ({
+  ...b,
+  pin: b.pin === 'top' || b.pin === 'bottom' ? b.pin : ''
+}));
+state.bjsPresets = state.bjsPresets
+  .filter(p => p && typeof p === 'object')
+  .slice(0, 50)
+  .map(p => ({
+    id: String(p.id || id()),
+    name: String(p.name || '새 프리셋').trim().slice(0, 30),
+    members: Array.isArray(p.members)
+      ? p.members.slice(0, 100).map(m => ({
+          id: String(m.id || ''),
+          name: String(m.name || '').trim().slice(0, 30)
+        })).filter(m => m.name)
+      : []
+  }));
 
 let lastAlert = null;
 
@@ -83,18 +103,14 @@ const push = () => {
   broadcast({ type: 'state', state });
 };
 
-const authorized = req =>
-  !KEY || req.get('x-hud-key') === KEY;
+const authorized = req => !KEY || req.get('x-hud-key') === KEY;
 
 // ==============================
 // SUPABASE
 // ==============================
 
 async function sbRequest(endpoint, options = {}) {
-  if (!supabaseEnabled()) {
-    throw new Error('Supabase 환경변수가 설정되지 않았습니다.');
-  }
-
+  if (!supabaseEnabled()) throw new Error('Supabase 환경변수가 설정되지 않았습니다.');
   const response = await fetch(`${SUPABASE_URL}${endpoint}`, {
     ...options,
     headers: {
@@ -103,171 +119,83 @@ async function sbRequest(endpoint, options = {}) {
       ...(options.headers || {})
     }
   });
-
   const body = await response.text();
-
-  if (!response.ok) {
-    throw new Error(`Supabase 오류 ${response.status}: ${body}`);
-  }
-
+  if (!response.ok) throw new Error(`Supabase 오류 ${response.status}: ${body}`);
   if (!body) return null;
-
-  try {
-    return JSON.parse(body);
-  } catch {
-    return body;
-  }
+  try { return JSON.parse(body); } catch { return body; }
 }
 
 function publicUrl(objectPath) {
   if (!objectPath) return '';
-
-  return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${objectPath
-    .split('/')
-    .map(encodeURIComponent)
-    .join('/')}`;
+  return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${objectPath.split('/').map(encodeURIComponent).join('/')}`;
 }
 
 function storagePathFromUrl(url) {
-  const prefix =
-    `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/`;
-
+  const prefix = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/`;
   if (!url || !url.startsWith(prefix)) return null;
-
-  return url.slice(prefix.length)
-    .split('/')
-    .map(part => decodeURIComponent(part))
-    .join('/');
+  return url.slice(prefix.length).split('/').map(part => decodeURIComponent(part)).join('/');
 }
 
 async function uploadToSupabase(buffer, contentType, extension) {
   const filename = `${id()}.${extension}`;
-
-  await sbRequest(
-    `/storage/v1/object/${BUCKET}/${filename}`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': contentType,
-        'x-upsert': 'false'
-      },
-      body: buffer
-    }
-  );
-
+  await sbRequest(`/storage/v1/object/${BUCKET}/${filename}`, {
+    method: 'POST',
+    headers: { 'Content-Type': contentType, 'x-upsert': 'false' },
+    body: buffer
+  });
   return publicUrl(filename);
 }
 
 async function deleteStorageFile(objectPath) {
   if (!objectPath) return;
-
-  await sbRequest(
-    `/storage/v1/object/${BUCKET}/${objectPath
-      .split('/')
-      .map(encodeURIComponent)
-      .join('/')}`,
-    { method: 'DELETE' }
-  );
+  await sbRequest(`/storage/v1/object/${BUCKET}/${objectPath.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE' });
 }
 
 async function saveSigToDatabase(sig) {
   const imagePath = storagePathFromUrl(sig.url);
-  const audioPath = sig.audioUrl
-    ? storagePathFromUrl(sig.audioUrl)
-    : null;
-
-  if (!imagePath) {
-    throw new Error('시그 이미지 주소가 Supabase Storage 주소가 아닙니다.');
-  }
-
+  const audioPath = sig.audioUrl ? storagePathFromUrl(sig.audioUrl) : null;
+  if (!imagePath) throw new Error('시그 이미지 주소가 Supabase Storage 주소가 아닙니다.');
   await sbRequest('/rest/v1/hud_sigs?on_conflict=id', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal'
-    },
-    body: JSON.stringify([{
-      id: sig.id,
-      name: sig.name,
-      price: sig.price,
-      image_path: imagePath,
-      audio_path: audioPath
-    }])
+    headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([{ id: sig.id, name: sig.name, price: sig.price, image_path: imagePath, audio_path: audioPath }])
   });
 }
 
 async function loadSigsFromDatabase() {
-  const rows = await sbRequest(
-    '/rest/v1/hud_sigs?select=id,name,price,image_path,audio_path&order=created_at.asc'
-  );
-
+  const rows = await sbRequest('/rest/v1/hud_sigs?select=id,name,price,image_path,audio_path&order=created_at.asc');
   return (rows || []).map(row => ({
-    id: row.id,
-    name: row.name,
-    price: Number(row.price),
-    url: publicUrl(row.image_path),
-    audioUrl: row.audio_path ? publicUrl(row.audio_path) : ''
+    id: row.id, name: row.name, price: Number(row.price),
+    url: publicUrl(row.image_path), audioUrl: row.audio_path ? publicUrl(row.audio_path) : ''
   }));
 }
 
-// 기존 로컬 시그 이전
 async function migrateOldSigs() {
   if (!state.sigs.length) return;
-
   for (const sig of state.sigs) {
     try {
       let imagePath = storagePathFromUrl(sig.url);
-      let audioPath = sig.audioUrl
-        ? storagePathFromUrl(sig.audioUrl)
-        : null;
-
+      let audioPath = sig.audioUrl ? storagePathFromUrl(sig.audioUrl) : null;
       if (!imagePath && sig.url.startsWith('/uploads/')) {
         const localFile = path.join(UP, path.basename(sig.url));
-
         if (fs.existsSync(localFile)) {
           const ext = path.extname(localFile).slice(1) || 'png';
-
-          const mimeTypes = {
-            gif: 'image/gif',
-            png: 'image/png',
-            jpg: 'image/jpeg',
-            jpeg: 'image/jpeg',
-            webp: 'image/webp'
-          };
-
-          const url = await uploadToSupabase(
-            fs.readFileSync(localFile),
-            mimeTypes[ext] || 'image/png',
-            ext
-          );
-
+          const mimeTypes = { gif: 'image/gif', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+          const url = await uploadToSupabase(fs.readFileSync(localFile), mimeTypes[ext] || 'image/png', ext);
           imagePath = storagePathFromUrl(url);
           sig.url = url;
         }
       }
-
-      if (sig.audioUrl && !audioPath &&
-          sig.audioUrl.startsWith('/uploads/')) {
+      if (sig.audioUrl && !audioPath && sig.audioUrl.startsWith('/uploads/')) {
         const localFile = path.join(UP, path.basename(sig.audioUrl));
-
         if (fs.existsSync(localFile)) {
-          const url = await uploadToSupabase(
-            fs.readFileSync(localFile),
-            'audio/mpeg',
-            'mp3'
-          );
-
+          const url = await uploadToSupabase(fs.readFileSync(localFile), 'audio/mpeg', 'mp3');
           audioPath = storagePathFromUrl(url);
           sig.audioUrl = url;
         }
       }
-
-      if (imagePath) {
-        await saveSigToDatabase(sig);
-      }
-    } catch (e) {
-      console.error('기존 시그 이전 실패:', sig.name, e.message);
-    }
+      if (imagePath) await saveSigToDatabase(sig);
+    } catch (e) { console.error('기존 시그 이전 실패:', sig.name, e.message); }
   }
 }
 
@@ -276,19 +204,15 @@ async function initializeSupabase() {
     console.log('Supabase 미설정: 기존 로컬 저장 방식 사용');
     return;
   }
-
   try {
     let remoteSigs = await loadSigsFromDatabase();
-
     if (remoteSigs.length === 0 && state.sigs.length > 0) {
       console.log('기존 시그 이전을 시작합니다.');
       await migrateOldSigs();
       remoteSigs = await loadSigsFromDatabase();
     }
-
     state.sigs = remoteSigs;
     persist();
-
     console.log(`Supabase 시그 ${remoteSigs.length}개 불러오기 완료`);
   } catch (e) {
     console.error('Supabase 초기화 실패:', e.message);
@@ -303,45 +227,112 @@ async function initializeSupabase() {
 app.use(express.json({ limit: '3mb' }));
 app.use('/uploads', express.static(UP));
 app.use(express.static(path.join(__dirname, 'public')));
-
 app.get('/health', (req, res) => res.json({ ok: true }));
-
-app.get('/api/state', (req, res) =>
-  authorized(req)
-    ? res.json(state)
-    : res.status(401).json({ error: '인증 코드가 올바르지 않습니다.' })
-);
-
-app.use('/api', (req, res, next) =>
-  authorized(req)
-    ? next()
-    : res.status(401).json({ error: '인증 코드가 올바르지 않습니다.' })
-);
+app.get('/api/state', (req, res) => authorized(req) ? res.json(state) : res.status(401).json({ error: '인증 코드가 올바르지 않습니다.' }));
+app.use('/api', (req, res, next) => authorized(req) ? next() : res.status(401).json({ error: '인증 코드가 올바르지 않습니다.' }));
 
 app.put('/api/state', (req, res) => {
   const b = req.body || {};
-
-  if (b.settings) {
-    state.settings = { ...state.settings, ...b.settings };
-  }
+  if (b.settings) state.settings = { ...state.settings, ...b.settings };
 
   if (Array.isArray(b.bjs)) {
-    state.bjs = b.bjs.slice(0, 100).map(x => ({
-      id: String(x.id || id()),
-      name: String(x.name || '').slice(0, 30),
-      team: '',
-      grade: '',
-      amount: Math.max(0, Number(x.amount) || 0),
-      avatar: ''
-    }));
+    const oldById = new Map(state.bjs.map(x => [String(x.id), x]));
+    const usedIds = new Set();
+    state.bjs = b.bjs.slice(0, 100).map(x => {
+      const bjId = String(x.id || id());
+      const old = oldById.get(bjId) || {};
+      usedIds.add(bjId);
+      return {
+        ...old,
+        ...x,
+        id: bjId,
+        name: String(x.name || old.name || '').trim().slice(0, 30),
+        team: x.team !== undefined ? String(x.team || '').slice(0, 30) : (old.team || ''),
+        grade: x.grade !== undefined ? String(x.grade || '').slice(0, 30) : (old.grade || ''),
+        amount: Math.max(0, Number(x.amount ?? old.amount) || 0),
+        avatar: x.avatar !== undefined ? String(x.avatar || '') : (old.avatar || ''),
+        pin: x.pin === 'top' || x.pin === 'bottom' ? x.pin : (x.pin === '' ? '' : (old.pin === 'top' || old.pin === 'bottom' ? old.pin : ''))
+      };
+    });
+  }
+
+  if (Array.isArray(b.bjsPresets)) {
+    state.bjsPresets = b.bjsPresets.slice(0, 50).map(p => ({
+      id: String(p.id || id()),
+      name: String(p.name || '').trim().slice(0, 30),
+      members: Array.isArray(p.members) ? p.members.slice(0, 100).map(m => ({
+        id: String(m.id || ''), name: String(m.name || '').trim().slice(0, 30)
+      })).filter(m => m.name) : []
+    })).filter(p => p.name);
   }
 
   if (Array.isArray(b.teams)) {
-    state.teams = [...new Set(
-      b.teams.map(x => String(x).trim().slice(0, 30)).filter(Boolean)
-    )].slice(0, 30);
+    state.teams = [...new Set(b.teams.map(x => String(x).trim().slice(0, 30)).filter(Boolean))].slice(0, 30);
   }
+  push();
+  res.json({ ok: true, state });
+});
 
+// 프리셋 생성/수정: 현재 스트리머 목록을 프리셋 멤버로 저장합니다.
+app.post('/api/presets', (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 30);
+  if (!name) return res.status(400).json({ error: '프리셋 이름을 입력하세요.' });
+  if (state.bjsPresets.length >= 50) return res.status(400).json({ error: '프리셋은 최대 50개까지 저장할 수 있습니다.' });
+  const preset = {
+    id: id(), name,
+    members: (Array.isArray(req.body?.members) ? req.body.members : state.bjs).slice(0, 100)
+      .map(m => ({ id: String(m.id || ''), name: String(m.name || '').trim().slice(0, 30) }))
+      .filter(m => m.name)
+  };
+  state.bjsPresets.push(preset);
+  push();
+  res.json({ ok: true, preset, state });
+});
+
+app.put('/api/presets/:id', (req, res) => {
+  const preset = state.bjsPresets.find(p => p.id === req.params.id);
+  if (!preset) return res.status(404).json({ error: '프리셋을 찾을 수 없습니다.' });
+  const name = String(req.body?.name ?? preset.name).trim().slice(0, 30);
+  if (!name) return res.status(400).json({ error: '프리셋 이름을 입력하세요.' });
+  preset.name = name;
+  if (Array.isArray(req.body?.members)) {
+    preset.members = req.body.members.slice(0, 100)
+      .map(m => ({ id: String(m.id || ''), name: String(m.name || '').trim().slice(0, 30) }))
+      .filter(m => m.name);
+  }
+  push();
+  res.json({ ok: true, preset, state });
+});
+
+app.delete('/api/presets/:id', (req, res) => {
+  const before = state.bjsPresets.length;
+  state.bjsPresets = state.bjsPresets.filter(p => p.id !== req.params.id);
+  if (before === state.bjsPresets.length) return res.status(404).json({ error: '프리셋을 찾을 수 없습니다.' });
+  push();
+  res.json({ ok: true, state });
+});
+
+// 프리셋 불러오기는 스트리머 목록만 교체하며 점수/기존 정보는 유지합니다.
+app.post('/api/presets/:id/load', (req, res) => {
+  const preset = state.bjsPresets.find(p => p.id === req.params.id);
+  if (!preset) return res.status(404).json({ error: '프리셋을 찾을 수 없습니다.' });
+  const old = [...state.bjs];
+  const used = new Set();
+  const next = [];
+  for (const member of preset.members.slice(0, 100)) {
+    let found = old.find(x => !used.has(String(x.id)) && String(x.id) === String(member.id));
+    if (!found) {
+      const matches = old.filter(x => !used.has(String(x.id)) && String(x.name || '').trim().toLocaleLowerCase() === member.name.trim().toLocaleLowerCase());
+      if (matches.length === 1) found = matches[0];
+    }
+    if (found) {
+      used.add(String(found.id));
+      next.push({ ...found, name: member.name, pin: found.pin === 'top' || found.pin === 'bottom' ? found.pin : '' });
+    } else {
+      next.push({ id: id(), name: member.name, team: '', grade: '', amount: 0, avatar: '', pin: '' });
+    }
+  }
+  state.bjs = next;
   push();
   res.json({ ok: true, state });
 });
@@ -351,57 +342,28 @@ app.put('/api/state', (req, res) => {
 // ==============================
 
 const raw = express.raw({ type: () => true, limit: '25mb' });
-
 app.post('/api/upload', raw, async (req, res) => {
   try {
-    const type = (req.get('content-type') || '')
-      .split(';')[0].toLowerCase();
-
+    const type = (req.get('content-type') || '').split(';')[0].toLowerCase();
     const types = {
-      'image/gif': ['gif', 'image/gif'],
-      'image/png': ['png', 'image/png'],
-      'image/jpeg': ['jpg', 'image/jpeg'],
-      'image/webp': ['webp', 'image/webp'],
-      'audio/mpeg': ['mp3', 'audio/mpeg'],
-      'audio/mp3': ['mp3', 'audio/mpeg']
+      'image/gif': ['gif', 'image/gif'], 'image/png': ['png', 'image/png'],
+      'image/jpeg': ['jpg', 'image/jpeg'], 'image/webp': ['webp', 'image/webp'],
+      'audio/mpeg': ['mp3', 'audio/mpeg'], 'audio/mp3': ['mp3', 'audio/mpeg']
     };
-
     const info = types[type];
-
-    if (!info || !req.body || !req.body.length) {
-      return res.status(400).json({
-        error: 'GIF/PNG/JPG/WEBP 이미지 또는 MP3 파일만 지원합니다.'
-      });
-    }
-
+    if (!info || !req.body || !req.body.length) return res.status(400).json({ error: 'GIF/PNG/JPG/WEBP 이미지 또는 MP3 파일만 지원합니다.' });
     const [extension, contentType] = info;
-
-    if (extension === 'mp3' &&
-        req.body.length > 25 * 1024 * 1024) {
-      return res.status(413).json({
-        error: 'MP3 파일은 25MB 이하로 올려주세요.'
-      });
-    }
-
+    if (extension === 'mp3' && req.body.length > 25 * 1024 * 1024) return res.status(413).json({ error: 'MP3 파일은 25MB 이하로 올려주세요.' });
     if (supabaseEnabled()) {
-      const url = await uploadToSupabase(
-        req.body,
-        contentType,
-        extension
-      );
-
+      const url = await uploadToSupabase(req.body, contentType, extension);
       return res.json({ ok: true, url });
     }
-
     const filename = `${id()}.${extension}`;
     fs.writeFileSync(path.join(UP, filename), req.body);
-
     res.json({ ok: true, url: `/uploads/${filename}` });
   } catch (e) {
     console.error('업로드 실패:', e);
-    res.status(500).json({
-      error: '파일 업로드에 실패했습니다.'
-    });
+    res.status(500).json({ error: '파일 업로드에 실패했습니다.' });
   }
 });
 
@@ -416,84 +378,42 @@ app.post('/api/sig', async (req, res) => {
     const audioUrl = String(b.audioUrl || '');
     const name = String(b.name || '시그').trim().slice(0, 24);
     const price = Math.max(1, Number(b.price) || 0);
-
-    if (!url.startsWith('/uploads/') &&
-        !storagePathFromUrl(url)) {
-      return res.status(400).json({
-        error: '시그 이미지 파일을 업로드하세요.'
-      });
-    }
-
-    if (audioUrl && !audioUrl.startsWith('/uploads/') &&
-        !storagePathFromUrl(audioUrl)) {
-      return res.status(400).json({
-        error: 'MP3 파일 주소가 올바르지 않습니다.'
-      });
-    }
-
-    if (!price) {
-      return res.status(400).json({
-        error: '시그 가격을 입력하세요.'
-      });
-    }
-
+    if (!url.startsWith('/uploads/') && !storagePathFromUrl(url)) return res.status(400).json({ error: '시그 이미지 주소를 업로드하세요.' });
+    if (audioUrl && !audioUrl.startsWith('/uploads/') && !storagePathFromUrl(audioUrl)) return res.status(400).json({ error: 'MP3 파일 주소가 올바르지 않습니다.' });
+    if (!price) return res.status(400).json({ error: '시그 가격을 입력하세요.' });
     const sig = { id: id(), name, url, audioUrl, price };
-
-    if (supabaseEnabled()) {
-      await saveSigToDatabase(sig);
-    }
-
+    if (supabaseEnabled()) await saveSigToDatabase(sig);
     state.sigs.push(sig);
     push();
-
     res.json({ ok: true, sig, state });
   } catch (e) {
     console.error('시그 저장 실패:', e);
-
-    res.status(500).json({
-      error: '시그 저장에 실패했습니다. Supabase 설정을 확인하세요.'
-    });
+    res.status(500).json({ error: '시그 저장에 실패했습니다. Supabase 설정을 확인하세요.' });
   }
 });
 
 app.delete('/api/sig/:id', async (req, res) => {
   try {
     const i = state.sigs.findIndex(x => x.id === req.params.id);
-
     if (i >= 0) {
       const [sig] = state.sigs.splice(i, 1);
-
       if (supabaseEnabled()) {
         const imagePath = storagePathFromUrl(sig.url);
         const audioPath = storagePathFromUrl(sig.audioUrl);
-
-        await sbRequest(
-          `/rest/v1/hud_sigs?id=eq.${encodeURIComponent(sig.id)}`,
-          { method: 'DELETE' }
-        );
-
+        await sbRequest(`/rest/v1/hud_sigs?id=eq.${encodeURIComponent(sig.id)}`, { method: 'DELETE' });
         await deleteStorageFile(imagePath);
         await deleteStorageFile(audioPath);
       } else {
-        for (const url of [sig.url, sig.audioUrl]) {
-          if (url && url.startsWith('/uploads/')) {
-            try {
-              fs.unlinkSync(path.join(UP, path.basename(url)));
-            } catch {}
-          }
+        for (const url of [sig.url, sig.audioUrl]) if (url && url.startsWith('/uploads/')) {
+          try { fs.unlinkSync(path.join(UP, path.basename(url))); } catch {}
         }
       }
-
       push();
     }
-
     res.json({ ok: true, state });
   } catch (e) {
     console.error('시그 삭제 실패:', e);
-
-    res.status(500).json({
-      error: '시그 삭제에 실패했습니다.'
-    });
+    res.status(500).json({ error: '시그 삭제에 실패했습니다.' });
   }
 });
 
@@ -507,74 +427,34 @@ app.post('/api/donation', (req, res) => {
   const name = String(b.name || '').trim().slice(0, 30);
   const bj = state.bjs.find(x => x.id === b.bjId);
   const sig = state.sigs.find(x => x.id === b.sigId);
-
-  // 지목 스트리머와 추가 참여 스트리머를 합쳐 중복 제거
-  const splitIds = Array.isArray(b.splitBjIds)
-    ? b.splitBjIds.map(x => String(x))
-    : [];
-
-  const participantIds = bj && b.addToBoard
-    ? [...new Set([bj.id, ...splitIds])]
-    : [];
-
-  // 존재하는 스트리머인지 확인
-  const participants = participantIds.map(pid =>
-    state.bjs.find(x => x.id === pid)
-  );
-
-  if (participants.some(x => !x)) {
-    return res.status(400).json({
-      error: '참여 스트리머 정보를 찾을 수 없습니다. 새로고침 후 다시 시도하세요.'
-    });
-  }
-
-  // 정수 점수 분배: 나머지는 지목 스트리머에게 배정
+  const splitIds = Array.isArray(b.splitBjIds) ? b.splitBjIds.map(x => String(x)) : [];
+  const participantIds = bj && b.addToBoard ? [...new Set([bj.id, ...splitIds])] : [];
+  const participants = participantIds.map(pid => state.bjs.find(x => x.id === pid));
+  if (participants.some(x => !x)) return res.status(400).json({ error: '참여 스트리머 정보를 찾을 수 없습니다. 새로고침 후 다시 시도하세요.' });
   const splitAmounts = {};
-
   if (participants.length > 0) {
     const each = Math.floor(amount / participants.length);
     const remainder = amount - each * participants.length;
-
     participants.forEach((person, index) => {
       const share = each + (index === 0 ? remainder : 0);
-
       person.amount = (Number(person.amount) || 0) + share;
       splitAmounts[person.id] = share;
     });
   }
-
   const ev = {
-    id: id(),
-    name: name || '익명',
-    amount,
+    id: id(), name: name || '익명', amount,
     message: String(b.message || '').slice(0, 180),
-    sig: sig?.url || '',
-    audio: sig?.audioUrl || '',
-    sigName: sig?.name || '',
+    sig: sig?.url || '', audio: sig?.audioUrl || '', sigName: sig?.name || '',
     bjId: bj?.id || '',
-    targetName: participants.length
-      ? participants.map(x => x.name).join(' + ')
-      : '미지정',
-    splitParticipants: participants.map(x => ({
-      id: x.id,
-      name: x.name,
-      amount: splitAmounts[x.id]
-    })),
-    splitAmounts,
-    enqueuedAt: Date.now()
+    targetName: participants.length ? participants.map(x => x.name).join(' + ') : '미지정',
+    splitParticipants: participants.map(x => ({ id: x.id, name: x.name, amount: splitAmounts[x.id] })),
+    splitAmounts, enqueuedAt: Date.now()
   };
-
   lastAlert = ev;
   state.alerts.unshift(ev);
   state.alerts = state.alerts.slice(0, 100);
-
-  if (state.current || state.paused) {
-    state.queue.push(ev);
-  } else {
-    state.current = ev;
-    state.current.startedAt = Date.now();
-  }
-
+  if (state.current || state.paused) state.queue.push(ev);
+  else { state.current = ev; state.current.startedAt = Date.now(); }
   push();
   res.json({ ok: true, event: ev, state });
 });
@@ -583,129 +463,47 @@ app.post('/api/queue/reorder', (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
   const map = new Map(state.queue.map(x => [x.id, x]));
   const reordered = ids.map(x => map.get(x)).filter(Boolean);
-
-  for (const x of state.queue) {
-    if (!ids.includes(x.id)) reordered.push(x);
-  }
-
-  state.queue = reordered;
-  push();
-  res.json({ ok: true, state });
+  for (const x of state.queue) if (!ids.includes(x.id)) reordered.push(x);
+  state.queue = reordered; push(); res.json({ ok: true, state });
 });
-
-app.delete('/api/queue/:id', (req, res) => {
-  state.queue = state.queue.filter(x => x.id !== req.params.id);
-  push();
-  res.json({ ok: true, state });
-});
-
+app.delete('/api/queue/:id', (req, res) => { state.queue = state.queue.filter(x => x.id !== req.params.id); push(); res.json({ ok: true, state }); });
 app.post('/api/queue/complete', (req, res) => {
-  if (state.current &&
-      (!req.body?.id || req.body.id === state.current.id)) {
+  if (state.current && (!req.body?.id || req.body.id === state.current.id)) {
     const done = state.current;
-
-    if (!done.replay) {
-      state.history.unshift({
-        ...done,
-        completedAt: Date.now()
-      });
-
-      state.history = state.history.slice(0, 200);
-    }
-
+    if (!done.replay) { state.history.unshift({ ...done, completedAt: Date.now() }); state.history = state.history.slice(0, 200); }
     state.current = null;
-
-    if (!state.paused) {
-      state.current = state.queue.shift() || null;
-    }
-
-    if (state.current) {
-      state.current.startedAt = Date.now();
-    }
-
-    push();
-    return res.json({ ok: true, state });
+    if (!state.paused) state.current = state.queue.shift() || null;
+    if (state.current) state.current.startedAt = Date.now();
+    push(); return res.json({ ok: true, state });
   }
-
   res.json({ ok: true, state, ignored: true });
 });
-
 app.post('/api/queue/pause', (req, res) => {
   state.paused = !!req.body?.paused;
-
-  if (!state.paused && !state.current) {
-    state.current = state.queue.shift() || null;
-  }
-
-  if (state.current && !state.current.startedAt) {
-    state.current.startedAt = Date.now();
-  }
-
-  push();
-  res.json({ ok: true, state });
+  if (!state.paused && !state.current) state.current = state.queue.shift() || null;
+  if (state.current && !state.current.startedAt) state.current.startedAt = Date.now();
+  push(); res.json({ ok: true, state });
 });
-
 app.post('/api/queue/replay/:id', (req, res) => {
   const old = state.history.find(x => x.id === req.params.id);
-
-  if (!old) {
-    return res.status(404).json({
-      error: '지난 시그를 찾을 수 없습니다.'
-    });
-  }
-
-  const ev = {
-    ...old,
-    id: id(),
-    enqueuedAt: Date.now(),
-    replay: true
-  };
-
-  delete ev.completedAt;
-  state.queue.push(ev);
-
-  if (!state.current && !state.paused) {
-    state.current = state.queue.shift();
-    state.current.startedAt = Date.now();
-  }
-
-  push();
-  res.json({ ok: true, state, event: ev });
+  if (!old) return res.status(404).json({ error: '지난 시그를 찾을 수 없습니다.' });
+  const ev = { ...old, id: id(), enqueuedAt: Date.now(), replay: true };
+  delete ev.completedAt; state.queue.push(ev);
+  if (!state.current && !state.paused) { state.current = state.queue.shift(); state.current.startedAt = Date.now(); }
+  push(); res.json({ ok: true, state, event: ev });
 });
-
 app.post('/api/replay', (req, res) => {
   if (state.current) {
-    const ev = {
-      ...state.current,
-      id: id(),
-      enqueuedAt: Date.now(),
-      replay: true
-    };
-
-    state.queue.push(ev);
-    push();
-
-    return res.json({ ok: true, queued: true, state });
+    const ev = { ...state.current, id: id(), enqueuedAt: Date.now(), replay: true };
+    state.queue.push(ev); push(); return res.json({ ok: true, queued: true, state });
   }
-
   res.json({ ok: true, hasAlert: false, state });
 });
-
 app.post('/api/alert/stop', (req, res) => {
   state.current = null;
-
-  if (!state.paused) {
-    state.current = state.queue.shift() || null;
-  }
-
-  if (state.current) {
-    state.current.startedAt = Date.now();
-  }
-
-  push();
-  broadcast({ type: 'alertstop' });
-
-  res.json({ ok: true, state });
+  if (!state.paused) state.current = state.queue.shift() || null;
+  if (state.current) state.current.startedAt = Date.now();
+  push(); broadcast({ type: 'alertstop' }); res.json({ ok: true, state });
 });
 
 // ==============================
@@ -714,26 +512,13 @@ app.post('/api/alert/stop', (req, res) => {
 
 server.on('upgrade', (req, socket, head) => {
   const u = new URL(req.url, 'http://localhost');
-
-  if (u.pathname !== '/ws' ||
-      (KEY && u.searchParams.get('key') !== KEY)) {
-    socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-    socket.destroy();
-    return;
+  if (u.pathname !== '/ws' || (KEY && u.searchParams.get('key') !== KEY)) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); socket.destroy(); return;
   }
-
-  wss.handleUpgrade(req, socket, head, ws =>
-    wss.emit('connection', ws)
-  );
+  wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws));
 });
+wss.on('connection', ws => send(ws, { type: 'state', state }));
 
-wss.on('connection', ws =>
-  send(ws, { type: 'state', state })
-);
-
-// Supabase 데이터 로딩 후 서버 시작
 initializeSupabase().finally(() => {
-  server.listen(PORT, () =>
-    console.log('Excel HUD listening on ' + PORT)
-  );
+  server.listen(PORT, () => console.log('Excel HUD listening on ' + PORT));
 });
