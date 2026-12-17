@@ -2,12 +2,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
 body.display{padding:0;margin:0;background:transparent;overflow:hidden}
 .rank-shell{width:100%;padding:0;background:transparent}
-.rank-table{width:100%;min-width:0;table-layout:fixed;border:3px solid #17100a;border-collapse:separate;border-spacing:0;box-shadow:0 3px 15px #0008;font-family:"BM JUA","배민 주아체","Jua",sans-serif}
-.rank-table th{background:linear-gradient(#17120d,#080808);color:#f5c66d;text-shadow:0 1px #000;padding:clamp(5px,.8vw,10px);font-size:clamp(12px,1.65vw,23px);border-bottom:2px solid #4b2b12;text-align:center}
-.rank-table td{padding:clamp(4px,.72vw,9px);font-size:clamp(12px,1.55vw,22px);line-height:1.05;border-top:1px solid #a75e1d;color:#241406;background:linear-gradient(90deg,#e99b38,#f5bb5b);font-weight:900}
+.rank-table{width:100%;min-width:0;table-layout:fixed;border:3px solid #17100a;outline:2px solid #000;outline-offset:0;border-collapse:separate;border-spacing:0;box-shadow:none;font-family:"BM JUA","배민 주아체","Jua",sans-serif}
+.rank-table th{background:linear-gradient(#17120d,#080808);color:#f5c66d;padding:clamp(5px,.8vw,10px);font-size:clamp(12px,1.65vw,23px);border-bottom:2px solid #4b2b12;text-align:center;text-shadow:none;-webkit-text-stroke:.7px #000;paint-order:stroke fill}
+.rank-table td{padding:clamp(4px,.72vw,9px);font-size:clamp(12px,1.55vw,22px);line-height:1.05;border-top:1px solid #a75e1d;color:#241406;background:linear-gradient(90deg,#e99b38,#f5bb5b);font-weight:900;text-shadow:none;-webkit-text-stroke:.55px #4b2b12;paint-order:stroke fill}
 .rank-table td:first-child{width:7%;text-align:center}
 .rank-table th:first-child{width:7%}
-.rank-table td:nth-child(2){width:48%;color:#fff;text-shadow:0 1px 2px #58320f;text-align:center}
+.rank-table td:nth-child(2){width:48%;color:#fff;text-shadow:none;-webkit-text-stroke:.8px #33251c;paint-order:stroke fill;text-align:center}
 .rank-table th:nth-child(2){width:48%}
 .rank-table td:last-child{width:45%;text-align:right;font-variant-numeric:tabular-nums;padding-right:2%}
 .rank-table th:last-child{width:45%;text-align:right;padding-right:2%}
@@ -33,7 +33,7 @@ body.display{padding:0;margin:0;background:transparent;overflow:hidden}
 .rank-table thead th:nth-child(2){background:#17120d;color:#f5c66d}
 .rank-table thead th:last-child{background:#17120d;color:#fff}
 .rank-table tbody tr td:first-child{background:#F1A83B!important;color:#241406!important}
-.rank-table tbody tr td:nth-child(2){background:#A39488!important;color:#fff!important;text-shadow:0 1px 2px #33251c!important}
+.rank-table tbody tr td:nth-child(2){background:#A39488!important;color:#fff!important;text-shadow:none!important;-webkit-text-stroke:.8px #33251c;paint-order:stroke fill}
 .rank-table tbody tr.rank-1 td:nth-child(2){background:#BD7817!important;color:#fff!important}
 .rank-table tbody tr.rank-2 td:nth-child(2){background:#885F1B!important;color:#fff!important}
 .rank-table tbody tr.rank-3 td:nth-child(2){background:#80510F!important;color:#fff!important}

@@ -53,7 +53,7 @@
 @media(max-width:420px) {
   .split-list {grid-template-columns:1fr}
 }
-.donor-level{display:inline-block;color:#f2aeb9;font-weight:900;margin-left:5px;letter-spacing:.2px}</style>
+.donor-level{display:inline-block;color:#f2aeb9;font-weight:900;margin-left:5px;letter-spacing:.2px}.event-edit-overlay{position:fixed;inset:0;z-index:9999;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px}.event-edit-overlay[hidden]{display:none}.event-edit-box{width:min(100%,520px);max-height:90vh;overflow:auto;background:var(--panel,#171c28);border:1px solid var(--line,#394152);border-radius:16px;padding:18px}.event-edit-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.event-edit-option{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--line,#394152);border-radius:9px}.event-edit-option input{width:18px;height:18px;flex:0 0 auto}.event-edit-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}</style>
 </head>
 
 <body>
@@ -217,6 +217,7 @@
 </section>
 
 </main>
+<div id="eventEditModal" class="event-edit-overlay" hidden><section class="event-edit-box"><h2 style="margin-top:0">후원 대상 및 메시지 수정</h2><p class="hint">점수를 배분할 스트리머를 여러 명 선택할 수 있습니다.</p><div id="eventEditChoices" class="event-edit-list"></div><label>후원 메시지<textarea id="eventEditMessage" rows="3" maxlength="180" style="width:100%"></textarea></label><div class="event-edit-actions"><button type="button" class="secondary" id="eventEditCancel">취소</button><button type="button" id="eventEditSave">수정 저장</button></div></section></div>
 
 <script src="/common.js"></script>
 
@@ -377,6 +378,7 @@ function drawQueue(){
 
       <button class="ghost" data-q-up="${i}" ${i===0?"disabled":""}>↑</button>
       <button class="ghost" data-q-down="${i}" ${i===q.length-1?"disabled":""}>↓</button>
+      <button class="secondary" data-q-edit="${H.esc(e.id)}">수정</button>
       <button class="danger" data-q-del="${H.esc(e.id)}">취소</button>
     </div>
   `).join(''):'<p class="empty">대기 중인 시그가 없습니다.</p>';
@@ -392,6 +394,8 @@ function drawQueue(){
         <small>
           ${H.esc(e.sigName||'시그')} ·
           ${H.money(e.amount)}점 ·
+          ${e.donorLevel && e.donorLevel!=='General' && e.donorLevel!=='익명' && !e.anonymous?`<span class="donor-level" style="${/^#[0-9a-fA-F]{6}$/.test(e.donorLevelColor||'')?`color:${e.donorLevelColor}`:''}">${H.esc(e.donorLevel)}</span> ·`:''}
+          ${e.message?`메시지: ${H.esc(e.message)} ·`:''}
           추가 ${new Date(e.enqueuedAt||e.completedAt||Date.now()).toLocaleString('ko-KR',{
             month:'2-digit',
             day:'2-digit',
@@ -401,9 +405,8 @@ function drawQueue(){
         </small>
       </div>
 
-      <button class="secondary" data-history-replay="${H.esc(e.id)}">
-        대기열에 다시 추가
-      </button>
+      <button class="secondary" data-history-edit="${H.esc(e.id)}">수정</button>
+      <button class="secondary" data-history-replay="${H.esc(e.id)}">대기열에 다시 추가</button>
     </div>
   `).join(''):'<p class="empty">완료된 시그가 없습니다.</p>';
 }
@@ -437,7 +440,7 @@ function load(s){
 
   H.$("#sig").innerHTML=
     '<option value="">일반 후원 (직접 점수 입력)</option>'+
-    [...sigs].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ko')).map(x=>
+    [...sigs].sort((a,b)=>(Number(a.price)||0)-(Number(b.price)||0)||String(a.name||'').localeCompare(String(b.name||''),'ko')).map(x=>
       `<option value="${H.esc(x.id)}">${H.esc(x.name)} · ${H.money(x.price)}점</option>`
     ).join("");
 
@@ -658,7 +661,28 @@ H.$("#pauseQueue").onclick=()=>H.api(
 ).catch(e=>H.toast(e.message,true));
 
 /* 지난 시그 다시 대기열에 추가 */
+let editingEventId='';
+function openEventEdit(eventId){
+  const event=[...(state.queue||[]),...(state.history||[]),...(state.current?[state.current]:[])].find(x=>x.id===eventId);
+  if(!event)return;
+  editingEventId=eventId;
+  const currentIds=new Set(Array.isArray(event.participantIds)?event.participantIds:(event.splitParticipants||[]).map(x=>x.id));
+  H.$('#eventEditChoices').innerHTML=(state.bjs||[]).map(x=>`<label class="event-edit-option"><input type="checkbox" value="${H.esc(x.id)}" ${currentIds.has(x.id)?'checked':''}><span>${H.esc([x.grade,x.name].filter(Boolean).join(' '))}</span></label>`).join('')||'<p class="empty">등록된 스트리머가 없습니다.</p>';
+  H.$('#eventEditMessage').value=String(event.message||'').split(' · ').slice(1).join(' · ');
+  H.$('#eventEditModal').hidden=false;
+}
+H.$('#eventEditCancel').onclick=()=>{H.$('#eventEditModal').hidden=true;editingEventId='';};
+H.$('#eventEditSave').onclick=async()=>{
+  if(!editingEventId)return;
+  const participantIds=[...H.$('#eventEditChoices').querySelectorAll('input:checked')].map(x=>x.value);
+  try{
+    await H.api('/api/event/'+encodeURIComponent(editingEventId)+'/update',{method:'POST',body:JSON.stringify({participantIds,customMessage:H.$('#eventEditMessage').value})});
+    H.$('#eventEditModal').hidden=true;editingEventId='';H.toast('대상과 점수 배분을 수정했습니다.');
+  }catch(err){H.toast(err.message,true)}
+};
+
 H.$("#historyList").onclick=async e=>{
+  const edit=e.target.closest("button[data-history-edit]");if(edit){openEventEdit(edit.dataset.historyEdit);return;}
   const b=e.target.closest("button[data-history-replay]");
   if(!b)return;
 
@@ -676,6 +700,7 @@ H.$("#historyList").onclick=async e=>{
 
 /* 대기열 순서 변경 및 개별 취소 */
 H.$("#queueList").onclick=async e=>{
+  const edit=e.target.closest("button[data-q-edit]");if(edit){openEventEdit(edit.dataset.qEdit);return;}
   const b=e.target.closest("button");
   if(!b)return;
 
