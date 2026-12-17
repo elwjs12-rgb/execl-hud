@@ -15,7 +15,7 @@ function render(){const cfg=state.sigHunter||{},count=Math.max(1,Math.min(20,Num
 function startRoll(){if(rollTimer)return;const tick=()=>{if(Date.now()>=rollStopAt){stopRoll();return;}const cfg=state.sigHunter||{},count=Number(cfg.count)||10,pool=shuffle(state.sigs||[]),tiles=Array.from({length:count},(_,i)=>({sigId:pool[i]?.id||'',soldOut:false})),map=sigMap();tiles.forEach((t,i)=>updateTile(nodes[i],t,map.get(String(t.sigId)),true));};tick();rollTimer=setInterval(tick,140);}
 function stopRoll(){if(rollTimer){clearInterval(rollTimer);rollTimer=null;}rollingVisual=false;const cfg=state.sigHunter||{},count=Number(cfg.count)||10,map=sigMap();Array.from({length:count},(_,i)=>cfg.tiles?.[i]||{sigId:'',soldOut:false}).forEach((t,i)=>{if(nodes[i])updateTile(nodes[i],t,map.get(String(t.sigId)),false);});}
 function load(s){state=s;render();}
-H.askKey();H.api('/api/state').then(load).catch(()=>{});H.connect(load,null,()=>{});
+H.api('/api/state').then(load).catch(()=>{});H.connect(load,null,()=>{});
 // WebSocket가 일시적으로 끊겨도 추첨 결과가 OBS 화면에 반영되도록 상태를 주기적으로 동기화합니다.
 let syncBusy=false;setInterval(async()=>{if(syncBusy)return;syncBusy=true;try{const latest=await H.api('/api/state');if(latest?.sigHunter)load(latest);}catch(e){}finally{syncBusy=false;}},1000);
 </script></body></html>

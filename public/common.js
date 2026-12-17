@@ -2,7 +2,7 @@
 (() => {
   const $ = (s, r=document) => r.querySelector(s);
   const $$ = (s, r=document) => [...r.querySelectorAll(s)];
-  const key = () => sessionStorage.getItem("HUD_KEY") || "";
+  const key = () => sessionStorage.getItem("HUD_KEY") || new URLSearchParams(location.search).get("key") || "";
   const api = async (url, options={}) => {
     const headers = {...(options.headers||{}), "x-hud-key": key()};
     if (options.body && !(options.body instanceof Blob)) headers["Content-Type"] = "application/json";

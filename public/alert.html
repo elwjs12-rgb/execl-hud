@@ -29,7 +29,7 @@
 <script src="/common.js"></script>
 <script>
 const H = HUD;
-H.askKey();
+
 
 let settings = {};
 let activeId = null;
@@ -319,6 +319,7 @@ function show(ev) {
 
   if (prefix) add("alert-white", prefix);
 
+  if (ev.donorLevel && ev.donorLevel !== "General") add("alert-level", ev.donorLevel + " ");
   add("alert-name", ev.name || "익명");
   add("alert-white", "님 ");
   add("alert-yellow", "후원 " + H.money(ev.amount) + "점");
