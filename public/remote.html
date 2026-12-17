@@ -421,7 +421,7 @@ function load(s){
 
   H.$("#bj").innerHTML=
     '<option value="">반영하지 않음</option>'+
-    (s.bjs||[]).map(b=>
+    [...(s.bjs||[])].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ko')).map(b=>
       `<option value="${H.esc(b.id)}">${H.esc(b.name)}</option>`
     ).join("");
 
@@ -436,7 +436,7 @@ function load(s){
 
   H.$("#sig").innerHTML=
     '<option value="">일반 후원 (직접 점수 입력)</option>'+
-    sigs.map(x=>
+    [...sigs].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ko')).map(x=>
       `<option value="${H.esc(x.id)}">${H.esc(x.name)} · ${H.money(x.price)}점</option>`
     ).join("");
 
