@@ -1,12 +1,19 @@
 <!doctype html>
 <html lang="ko">
 <head>
+<script>if(window.self!==window.top){document.documentElement.classList.add('embedded-child');}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>시그헌터 컨트롤패널</title>
 <link rel="stylesheet" href="/base.css">
 <style>
 .control-wrap{max-width:1100px;margin:auto}.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.settings-grid label{display:grid;gap:7px}.color-field{display:flex;align-items:center;gap:10px}.color-field input[type=color]{width:58px;height:42px;padding:3px}.tile-editor{display:grid;grid-template-columns:repeat(var(--editor-cols,5),minmax(0,1fr));gap:var(--editor-gap,6px);margin-top:14px;align-items:stretch}.tile-edit{min-width:0;padding:clamp(5px,1vw,12px);border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);display:grid;align-content:start;gap:clamp(4px,.7vw,9px)}.tile-edit-head{display:flex;justify-content:space-between;align-items:center;font-weight:800}.tile-edit select{min-width:0;width:100%;font-size:clamp(10px,1vw,14px);padding:clamp(5px,.7vw,9px)}.tile-edit label{display:flex;align-items:center;gap:5px;font-size:clamp(9px,.9vw,13px);line-height:1.25}.tile-edit input[type=checkbox]{width:18px;height:18px}.button-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.preview-grid{display:grid;grid-template-columns:repeat(var(--preview-cols,5),minmax(0,1fr));gap:5px;margin-top:14px}.preview-tile{aspect-ratio:16/9;border:3px solid var(--pc);border-radius:var(--pr);overflow:hidden;background:var(--pb);position:relative}.preview-tile img{width:100%;height:100%;object-fit:cover}.preview-sold{position:absolute;left:50%;top:50%;display:inline-block;padding:.12em .36em;border:2px solid rgba(224,24,48,.92);border-radius:1px;color:rgba(224,24,48,.96);background:rgba(110,0,16,.10);font:900 clamp(8px,1.2vw,13px) Impact,"Arial Narrow",sans-serif;letter-spacing:.075em;line-height:1.05;white-space:nowrap;text-shadow:0 0 1px rgba(150,0,20,.35);box-shadow:inset 0 0 0 1px rgba(224,24,48,.32);transform:translate(-50%,-50%) rotate(-8deg);mix-blend-mode:multiply}.preview-sold:after{content:"";position:absolute;inset:3px;border:1px solid rgba(224,24,48,.5);pointer-events:none}.hint-line{font-size:13px;color:var(--muted,#888);line-height:1.6}@media(max-width:600px){.settings-grid{grid-template-columns:1fr}.tile-editor{grid-template-columns:repeat(var(--editor-cols,2),minmax(0,1fr))}.tile-edit-head{font-size:11px}}
+
+/* When shown inside the main admin panel, use its single shared header/navigation. */
+html.embedded-child body { padding-top:0 !important; }
+html.embedded-child .topbar { display:none !important; }
+html.embedded-child main.app,
+html.embedded-child .app { max-width:none !important; width:100% !important; margin:0 !important; }
 </style>
 </head>
 <body>
