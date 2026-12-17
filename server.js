@@ -59,6 +59,7 @@ const initial = () => ({
     ]
   },
   siteUsers: [],
+  supporterRank: { entries: [], design: { title: '후원 순위', titleColor: '#ffffff', nameColor: '#ffd36a', amountColor: '#ffd36a', background: 'transparent', maxRows: 10 } },
   sigHunter: {
     count: 10,
     borderColor: '#7aa7ff',
@@ -130,6 +131,10 @@ function normalizeState(raw) {
     settings: { ...defaults.settings, ...(old.settings || {}) },
     siteConfig: { ...defaults.siteConfig, ...(old.siteConfig || {}), levels: normalizeSiteLevels(old.siteConfig?.levels || defaults.siteConfig.levels) },
     siteUsers: Array.isArray(old.siteUsers) ? old.siteUsers : [],
+    supporterRank: {
+      entries: Array.isArray(old.supporterRank?.entries) ? old.supporterRank.entries.map(x => ({ id: String(x.id || id()), userId: String(x.userId || ''), name: String(x.name || '익명').slice(0,24), amount: Math.max(0, Number(x.amount) || 0), updatedAt: Number(x.updatedAt) || Date.now() })).filter(x => x.userId && x.amount > 0) : [],
+      design: { ...defaults.supporterRank.design, ...(old.supporterRank?.design || {}) }
+    },
     bjs: Array.isArray(old.bjs) ? old.bjs : [],
     streamers: Array.isArray(old.streamers)
       ? old.streamers
@@ -702,12 +707,23 @@ app.post('/api/site/send', requireViewer, (req, res) => {
   // 잔액 차감과 큐 등록을 한 요청 안에서 처리합니다.
   user.balance -= price;
   user.totalDonated = Math.max(0, Number(user.totalDonated) || 0) + price;
+  const anonymous = req.body?.anonymous === true;
   const donorLevelInfo = getSiteLevel(user.totalDonated);
-  const donorLevel = donorLevelInfo.level;
+  const donorLevel = anonymous ? '익명' : donorLevelInfo.level;
+  if (!anonymous) {
+    const ranks = state.supporterRank.entries;
+    let rank = ranks.find(x => x.userId === user.id);
+    if (!rank) { rank = { id: id(), userId: user.id, name: user.nickname || user.username, amount: 0, updatedAt: Date.now() }; ranks.push(rank); }
+    rank.name = String(user.nickname || user.username).slice(0,24);
+    rank.amount += price; rank.updatedAt = Date.now();
+    ranks.sort((a,b) => b.amount - a.amount || a.updatedAt - b.updatedAt);
+    state.supporterRank.entries = ranks.slice(0, 200);
+  }
   const ev = {
-    id: id(), name: user.nickname || user.username, amount: price,
+    id: id(), name: anonymous ? '익명' : (user.nickname || user.username), amount: price,
+    anonymous, siteUsername: user.username,
     message: `후원 메시지: ${bj.name}${viewerMessage ? ' ' + viewerMessage : ''}`.slice(0, 220),
-    donorLevel, donorLevelColor: donorLevelInfo.levelColor,
+    donorLevel, donorLevelColor: anonymous ? '#b8becb' : donorLevelInfo.levelColor,
     sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
     bjId: bj.id, targetName: bj.name, splitParticipants: [], splitAmounts: {},
     enqueuedAt: Date.now(), source: 'viewer-site'
@@ -811,6 +827,27 @@ app.use('/api', (req, res, next) =>
         error: '인증 코드가 올바르지 않습니다.'
       })
 );
+
+// 후원자 순위 디자인 및 독립 초기화 (시그 기록과 별도 보관)
+app.put('/api/supporter-rank/config', (req, res) => {
+  const b = req.body || {};
+  const d = state.supporterRank.design;
+  const color = (v, fallback) => /^#[0-9a-fA-F]{6}$/.test(String(v || '')) ? v : fallback;
+  state.supporterRank.design = {
+    title: String(b.title || d.title || '후원 순위').trim().slice(0, 30),
+    titleColor: color(b.titleColor, d.titleColor),
+    nameColor: color(b.nameColor, d.nameColor),
+    amountColor: color(b.amountColor, d.amountColor),
+    background: color(b.background, d.background) === 'transparent' ? 'transparent' : color(b.background, d.background),
+    maxRows: Math.max(3, Math.min(30, Math.floor(Number(b.maxRows) || d.maxRows || 10)))
+  };
+  push(); res.json({ ok: true, design: state.supporterRank.design });
+});
+app.post('/api/supporter-rank/reset', (req, res) => {
+  const count = state.supporterRank.entries.length;
+  state.supporterRank.entries = [];
+  push(); res.json({ ok: true, cleared: count });
+});
 
 // ==============================
 // 상태 저장
