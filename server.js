@@ -17,6 +17,7 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const BUCKET = 'hud-sigs';
 const STATE_ID = 'main';
+const SITE_DONATION_TABLE = 'hud_site_donation_history';
 
 const DATA = path.join(__dirname, 'data.json');
 const UP = path.join(__dirname, 'uploads');
@@ -547,6 +548,9 @@ async function initializeSupabase() {
 
     state.sigs = remoteSigs;
 
+    try { await migrateLegacySiteDonationHistory(); }
+    catch (migrationError) { console.error('기존 사이트 후원 내역 이전 실패:', migrationError.message); }
+
     persist();
 
     console.log(`Supabase 시그 ${remoteSigs.length}개 불러오기 완료`);
@@ -756,7 +760,7 @@ function composeDonationMessage(targetName, customMessage) {
   return [target, extra].filter(Boolean).join(' · ').slice(0, 220);
 }
 
-app.post('/api/site/send', requireViewer, (req, res) => {
+app.post('/api/site/send', requireViewer, async (req, res) => {
   const user = req.siteUser;
   const sig = state.sigs.find(x => x.id === String(req.body?.sigId || ''));
   const ids = Array.isArray(req.body?.bjIds) ? req.body.bjIds.map(String) : [String(req.body?.bjId || '')].filter(Boolean);
@@ -766,11 +770,29 @@ app.post('/api/site/send', requireViewer, (req, res) => {
   if (!participants.length || participants.some(x => !x)) return res.status(400).json({ error: '후원 대상을 한 명 이상 선택하세요.' });
   const price = Math.max(0, Number(sig.price) || 0);
   if (price <= 0 || user.balance < price) return res.status(400).json({ error: '보유 잔액이 부족합니다.' });
-  user.balance -= price;
-  user.totalDonated = Math.max(0, Number(user.totalDonated) || 0) + price;
+  const nextTotalDonated = Math.max(0, Number(user.totalDonated) || 0) + price;
   const anonymous = req.body?.anonymous === true;
-  const donorLevelInfo = getSiteLevel(user.totalDonated);
+  const donorLevelInfo = getSiteLevel(nextTotalDonated);
   const donorLevel = anonymous ? '익명' : donorLevelInfo.level;
+  const targetName = participants.map(formatTargetName).join(', ');
+  const ev = {
+    id: id(), name: anonymous ? '익명' : (user.nickname || user.username), amount: price,
+    anonymous, siteUserId: user.id, siteUsername: user.username,
+    message: composeDonationMessage(targetName, viewerMessage),
+    donorLevel, donorLevelColor: anonymous ? '#b8becb' : donorLevelInfo.levelColor,
+    sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
+    bjId: participants[0].id, targetName, participantIds: participants.map(x => x.id),
+    splitParticipants: [], splitAmounts: {}, scoreApplied: {},
+    enqueuedAt: Date.now(), source: 'viewer-site'
+  };
+  try {
+    await saveSiteDonationHistory(ev, user, sig, price);
+  } catch (error) {
+    console.error('사이트 후원 내역 저장 실패:', error.message);
+    return res.status(503).json({ error: '후원 내역 저장에 실패했습니다. 잔액은 차감되지 않았습니다. 관리자에게 문의하세요.' });
+  }
+  user.balance -= price;
+  user.totalDonated = nextTotalDonated;
   if (!anonymous) {
     const ranks = state.supporterRank.entries;
     let rank = ranks.find(x => x.userId === user.id);
@@ -780,17 +802,6 @@ app.post('/api/site/send', requireViewer, (req, res) => {
     ranks.sort((a,b) => b.amount - a.amount || a.updatedAt - b.updatedAt);
     state.supporterRank.entries = ranks.slice(0, 200);
   }
-  const targetName = participants.map(formatTargetName).join(', ');
-  const ev = {
-    id: id(), name: anonymous ? '익명' : (user.nickname || user.username), amount: price,
-    anonymous, siteUsername: user.username, siteUserId: user.id,
-    message: composeDonationMessage(targetName, viewerMessage),
-    donorLevel, donorLevelColor: anonymous ? '#b8becb' : donorLevelInfo.levelColor,
-    sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
-    bjId: participants[0].id, targetName, participantIds: participants.map(x => x.id),
-    splitParticipants: [], splitAmounts: {}, scoreApplied: {},
-    enqueuedAt: Date.now(), source: 'viewer-site'
-  };
   setEventScoreParticipants(ev, participants.map(x => x.id));
   if (state.sigHunter?.autoSoldOut) {
     state.sigHunter.tiles = Array.from({ length: state.sigHunter.count }, (_, i) => {
@@ -804,6 +815,78 @@ app.post('/api/site/send', requireViewer, (req, res) => {
   push();
   res.json({ ok: true, balance: user.balance, event: ev });
 });
+
+// 사이트 후원 내역은 HUD의 과거 시그 기록과 분리된 Supabase 테이블에 저장합니다.
+async function saveSiteDonationHistory(event, user, sig, price) {
+  if (!supabaseEnabled() || !supabaseStateReady) {
+    throw new Error('Supabase 연결이 준비되지 않았습니다.');
+  }
+  const row = {
+    id: event.id,
+    event_id: event.id,
+    user_id: user.id,
+    username: user.username,
+    nickname: user.nickname || user.username,
+    amount: price,
+    sig_name: String(sig.name || ''),
+    target_name: String(event.targetName || ''),
+    message: String(event.message || ''),
+    donor_level: String(event.donorLevel || ''),
+    created_at: new Date(event.enqueuedAt || Date.now()).toISOString()
+  };
+  await sbRequest(`/rest/v1/${SITE_DONATION_TABLE}?on_conflict=event_id`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
+    body: JSON.stringify([row])
+  });
+}
+
+async function getSiteDonationHistory(userId, limit, offset) {
+  if (!supabaseEnabled() || !supabaseStateReady) throw new Error('Supabase 연결이 준비되지 않았습니다.');
+  const params = new URLSearchParams({
+    select: 'id,username,nickname,amount,sig_name,target_name,message,donor_level,created_at',
+    user_id: `eq.${userId}`,
+    order: 'created_at.desc,id.desc',
+    limit: String(limit),
+    offset: String(offset)
+  });
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${SITE_DONATION_TABLE}?${params}`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, Prefer: 'count=exact' }
+  });
+  const body = await response.text();
+  if (!response.ok) throw new Error(`Supabase 오류 ${response.status}: ${body}`);
+  const range = response.headers.get('content-range') || '';
+  const totalText = (range.split('/')[1] || '').trim();
+  const total = totalText === '*' || !totalText ? null : Number(totalText);
+  return { rows: body ? JSON.parse(body) : [], total: Number.isFinite(total) ? total : null };
+}
+
+async function migrateLegacySiteDonationHistory() {
+  if (!supabaseEnabled() || !supabaseStateReady || !Array.isArray(state.history)) return;
+  const legacy = state.history.filter(event => event && event.source === 'viewer-site' && event.siteUsername);
+  if (!legacy.length) return;
+  const rows = [];
+  for (const event of legacy) {
+    const user = state.siteUsers.find(x => x.id === event.siteUserId || x.username === event.siteUsername);
+    if (!user) continue;
+    const eventId = String(event.id || id());
+    rows.push({
+      id: eventId, event_id: eventId, user_id: user.id,
+      username: String(event.siteUsername), nickname: String(event.name || user.nickname || user.username),
+      amount: Math.max(0, Number(event.amount) || 0), sig_name: String(event.sigName || ''),
+      target_name: String(event.targetName || ''), message: String(event.message || ''),
+      donor_level: String(event.donorLevel || ''),
+      created_at: new Date(Number(event.enqueuedAt || event.startedAt || Date.now())).toISOString()
+    });
+  }
+  if (rows.length) {
+    await sbRequest(`/rest/v1/${SITE_DONATION_TABLE}?on_conflict=event_id`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify(rows)
+    });
+    console.log(`기존 사이트 후원 내역 ${rows.length}건 이전 확인`);
+  }
+}
 
 // 사이트 관리자 로그인: SITE_ADMIN_PASSWORD 환경변수로 별도 보호
 app.post('/api/site/admin/login', (req, res) => {
@@ -825,30 +908,18 @@ app.post('/api/site/admin/login', (req, res) => {
 });
 
 app.get('/api/site/admin/users', requireSiteAdmin, (req, res) => res.json({ users: state.siteUsers.map(safeUser) }));
-app.get('/api/site/admin/users/:id/donations', requireSiteAdmin, (req, res) => {
+app.get('/api/site/admin/users/:id/history', requireSiteAdmin, async (req, res) => {
   const user = state.siteUsers.find(x => x.id === req.params.id);
   if (!user) return res.status(404).json({ error: '계정을 찾을 수 없습니다.' });
-  const all = [
-    ...(Array.isArray(state.history) ? state.history.map(x => ({ ...x, recordStatus: '완료' })) : []),
-    ...(Array.isArray(state.queue) ? state.queue.map(x => ({ ...x, recordStatus: '대기' })) : []),
-    ...(state.current ? [{ ...state.current, recordStatus: '재생 중' }] : [])
-  ];
-  const seen = new Set();
-  const donations = all.filter(x => {
-    const match = (x.siteUserId && String(x.siteUserId) === String(user.id)) ||
-      (!x.siteUserId && x.siteUsername && String(x.siteUsername).toLowerCase() === String(user.username).toLowerCase());
-    const key = String(x.id || '');
-    if (!match || (key && seen.has(key))) return false;
-    if (key) seen.add(key);
-    return true;
-  }).map(x => ({
-    id: String(x.id || ''), sigName: String(x.sigName || x.sig || '시그'),
-    amount: Math.max(0, Number(x.amount) || 0), message: String(x.message || ''),
-    targetName: String(x.targetName || ''), donorLevel: String(x.donorLevel || ''),
-    createdAt: Number(x.enqueuedAt || x.createdAt || x.startedAt || 0),
-    recordStatus: x.recordStatus
-  })).sort((a,b) => b.createdAt - a.createdAt);
-  res.json({ user: { id: user.id, username: user.username, nickname: user.nickname }, donations });
+  const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 50));
+  const offset = Math.max(0, Math.min(500000, Number.parseInt(req.query.offset, 10) || 0));
+  try {
+    const result = await getSiteDonationHistory(user.id, limit, offset);
+    res.json({ user: { id: user.id, username: user.username, nickname: user.nickname }, rows: result.rows, total: result.total, limit, offset });
+  } catch (error) {
+    console.error('사이트 후원 내역 조회 실패:', error.message);
+    res.status(503).json({ error: '후원 내역을 불러오지 못했습니다. Supabase 후원 내역 테이블 설정을 확인하세요.' });
+  }
 });
 app.post('/api/site/admin/users/:id/balance', requireSiteAdmin, (req, res) => {
   const user = state.siteUsers.find(x => x.id === req.params.id);
@@ -927,7 +998,7 @@ app.put('/api/supporter-rank/config', (req, res) => {
     titleColor: color(b.titleColor, d.titleColor),
     nameColor: color(b.nameColor, d.nameColor),
     amountColor: color(b.amountColor, d.amountColor),
-    background: b.background === 'transparent' ? 'transparent' : color(b.background, d.background === 'transparent' ? '#101010' : d.background),
+    background: color(b.background, d.background) === 'transparent' ? 'transparent' : color(b.background, d.background),
     maxRows: Math.max(3, Math.min(30, Math.floor(Number(b.maxRows) || d.maxRows || 10)))
   };
   push(); res.json({ ok: true, design: state.supporterRank.design });
