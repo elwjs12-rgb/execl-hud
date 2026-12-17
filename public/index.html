@@ -499,7 +499,7 @@ function chosenMembers(){
 /* 시그 목록 */
 function drawSigs(){
   const a=[...(state.sigs||[])].sort((x,y)=>
-    (Number(y.price)||0)-(Number(x.price)||0) ||
+    (Number(x.price)||0)-(Number(y.price)||0) ||
     String(x.name||"").localeCompare(String(y.name||""),"ko")
   );
 
