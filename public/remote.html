@@ -388,7 +388,7 @@ function drawQueue(){
   H.$("#historyList").innerHTML=hist.length?hist.map(e=>`
     <div class="queue-row">
       <div class="queue-meta">
-        <strong>${H.esc(e.name)}님 · ${H.esc(e.targetName||'미지정')}</strong>
+        <strong>${e.source==='viewer-site'&&!e.anonymous&&e.siteUsername?`${H.esc(e.siteUsername)} • `:''}${H.esc(e.name)}님 · ${H.esc(e.targetName||'미지정')}</strong>
         <small>
           ${H.esc(e.sigName||'시그')} ·
           ${H.money(e.amount)}점 ·

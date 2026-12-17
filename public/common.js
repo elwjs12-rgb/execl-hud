@@ -2,7 +2,7 @@
 (() => {
   const $ = (s, r=document) => r.querySelector(s);
   const $$ = (s, r=document) => [...r.querySelectorAll(s)];
-  const displayPages = new Set(["rank.html", "alert.html", "current.html", "next.html", "sig-hunter.html"]);
+  const displayPages = new Set(["rank.html", "alert.html", "current.html", "next.html", "sig-hunter.html", "supporter-rank.html"]);
   const urlKey = () => new URLSearchParams(location.search).get("key") || "";
   const key = () => urlKey() || sessionStorage.getItem("HUD_KEY") || "";
 

@@ -98,6 +98,7 @@ body.embedded-mode #embeddedView { width:100%; }
   <a class="active" href="#admin" data-view="admin">관리자</a>
   <a href="#remote" data-view="remote">리모컨</a>
   <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 컨트롤</a>
+  <a href="#supporter-rank-control" data-view="supporter-rank-control">후원자 순위 관리</a>
   <a href="/site-admin.html" target="_blank" rel="noopener">사이트 관리</a>
   <a href="/support.html" target="_blank" rel="noopener">후원 사이트</a>
   <a href="/rank.html" target="_blank" rel="noopener" data-view="rank">순위표</a>
@@ -105,6 +106,7 @@ body.embedded-mode #embeddedView { width:100%; }
   <a href="/current.html" target="_blank" rel="noopener" data-view="current">현재시그</a>
   <a href="/next.html" target="_blank" rel="noopener" data-view="next">다음시그</a>
   <a href="/sig-hunter.html" target="_blank" rel="noopener" data-view="sig-hunter">시그헌터</a>
+  <a href="/supporter-rank.html" target="_blank" rel="noopener" data-view="supporter-rank">후원자 순위</a>
 </nav>
 
 <section id="embeddedView" hidden>
@@ -1049,7 +1051,8 @@ H.$("#sigList").onclick=async e=>{
   // OBS 송출 화면은 기존처럼 별도 탭에서 직접 엽니다.
   const pages={
     remote:'/remote.html',
-    'sig-hunter-control':'/sig-hunter-control.html'
+    'sig-hunter-control':'/sig-hunter-control.html',
+    'supporter-rank-control':'/supporter-rank-control.html'
   };
   let current='admin';
   function show(view,updateHash=true){
