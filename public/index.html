@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ko">
 <head>
@@ -56,7 +55,7 @@
 @media(max-width:420px) {
   .preset-member-grid { grid-template-columns:1fr; }
 }
-/* 탭 전환 시 관리자 그리드가 계속 노출되지 않도록 hidden을 강제 적용 */
+
 #adminView[hidden], #embeddedView[hidden] { display:none !important; }
 #embeddedView { width:100%; min-width:0; }
 #viewFrame {
@@ -68,11 +67,63 @@
   border-radius:12px;
   background:#090b12;
 }
-/* 리모컨/컨트롤/송출 화면을 선택하면 앱의 가로 폭을 최대한 사용 */
 body.embedded-mode .app { max-width:none; width:100%; }
 body.embedded-mode #embeddedView { width:100%; }
+
+.brand-mark {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+}
+.brand-mark img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
+
+.logo-preview-wrap {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  min-height:100px;
+  padding:16px;
+  border:1px solid rgba(160,160,160,.25);
+  border-radius:12px;
+  background:rgba(150,150,150,.06);
+}
+.logo-preview {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:76px;
+  height:76px;
+  overflow:hidden;
+  border-radius:12px;
+  background:rgba(217,154,53,.12);
+  color:#d99a35;
+  font-size:32px;
+  font-weight:900;
+}
+.logo-preview img {
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
+.logo-preview-title {
+  margin-left:14px;
+  font-size:20px;
+  font-weight:900;
+  letter-spacing:.5px;
+}
+
 @media(max-width:760px) {
-  #viewFrame { height:calc(100dvh - 155px); min-height:520px; border-radius:10px; }
+  #viewFrame {
+    height:calc(100dvh - 155px);
+    min-height:520px;
+    border-radius:10px;
+  }
 }
 </style>
 </head>
@@ -82,9 +133,9 @@ body.embedded-mode #embeddedView { width:100%; }
 
 <header class="topbar">
   <div class="brand">
-    <div class="brand-mark">E</div>
+    <div class="brand-mark" id="brandMark">E</div>
     <div>
-      <h1>EXCEL HUD <span class="pill">ADMIN</span></h1>
+      <h1><span id="brandTitle">EXCEL HUD</span> <span class="pill">ADMIN</span></h1>
       <p>스트리머 · 순위 · 시그 관리</p>
     </div>
   </div>
@@ -95,17 +146,17 @@ body.embedded-mode #embeddedView { width:100%; }
 </header>
 
 <nav class="tabs" id="mainTabs">
-  <a class="active" href="#admin" data-view="admin">관리자</a>
-  <a href="#remote" data-view="remote">리모컨</a>
-  <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 컨트롤</a>
+  <a class="active" href="#admin" data-view="admin">메인관리</a>
+  <a href="#remote" data-view="remote">현황관리</a>
+  <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 관리</a>
+  <a href="#supporter-rank-control" data-view="supporter-rank-control">후원순위 관리</a>
   <a href="/site-admin.html" target="_blank" rel="noopener">사이트 관리</a>
-  <a href="#supporter-rank-control" data-view="supporter-rank-control">후원자 순위 관리</a>
-  <a href="/rank.html" target="_blank" rel="noopener" data-view="rank">순위표</a>
-  <a href="/alert.html" target="_blank" rel="noopener" data-view="alert">알림화면</a>
-  <a href="/current.html" target="_blank" rel="noopener" data-view="current">현재시그</a>
-  <a href="/next.html" target="_blank" rel="noopener" data-view="next">다음시그</a>
-  <a href="/supporter-rank.html" target="_blank" rel="noopener" data-view="supporter-rank">후원자 순위</a>
-  <a href="/sig-hunter.html" target="_blank" rel="noopener" data-view="sig-hunter">시그헌터</a>
+  <a href="/rank.html" target="_blank" rel="noopener">순위표</a>
+  <a href="/alert.html" target="_blank" rel="noopener">알림화면</a>
+  <a href="/current.html" target="_blank" rel="noopener">현재시그</a>
+  <a href="/next.html" target="_blank" rel="noopener">다음시그</a>
+  <a href="/supporter-rank.html" target="_blank" rel="noopener">후원순위</a>
+  <a href="/sig-hunter.html" target="_blank" rel="noopener">시그헌터</a>
   <a href="/support.html" target="_blank" rel="noopener">후원 사이트</a>
 </nav>
 
@@ -194,10 +245,10 @@ body.embedded-mode #embeddedView { width:100%; }
   </div>
 </div>
 
-<!-- 순위 설정 -->
+<!-- 순위표 및 시그텀 조정 -->
 <div class="panel full">
   <div class="panel-head">
-    <h2>점수 / 순위 조정</h2>
+    <h2>순위표 및 시그텀 조정</h2>
   </div>
 
   <div class="stack">
@@ -216,6 +267,7 @@ body.embedded-mode #embeddedView { width:100%; }
         점수 단위
         <input id="unit" value="점" maxlength="8">
       </label>
+
       <label>
         시그 사이 대기 시간 (초)
         <input id="sigGapSeconds" type="number" min="0" max="30" step="0.1" value="1.5">
@@ -275,6 +327,66 @@ body.embedded-mode #embeddedView { width:100%; }
       <button type="button" class="secondary" id="presetLoad">불러오기 (순위표 교체)</button>
       <button type="button" class="danger" id="presetDelete">프리셋 삭제</button>
     </div>
+  </div>
+</div>
+
+<!-- 로고 설정 -->
+<div class="panel full">
+  <div class="panel-head">
+    <h2>로고 설정</h2>
+  </div>
+
+  <div class="stack">
+
+    <label>
+      로고 표시 방식
+      <select id="logoMode">
+        <option value="text">텍스트 로고</option>
+        <option value="image">사진 로고</option>
+      </select>
+    </label>
+
+    <div id="logoTextSettings" class="stack">
+      <label>
+        텍스트 로고
+        <input id="logoText" maxlength="12" placeholder="예: E">
+      </label>
+    </div>
+
+    <div id="logoImageSettings" class="stack" hidden>
+      <label>
+        사진 로고 업로드
+        <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+      </label>
+
+      <p class="hint">
+        PNG, JPG, WEBP, GIF 이미지를 사용할 수 있습니다.
+        업로드한 이미지는 로고에 표시됩니다.
+      </p>
+
+      <button type="button" class="secondary" id="logoRemove">
+        등록된 사진 로고 삭제
+      </button>
+    </div>
+
+    <label>
+      상단 EXCEL HUD 문구
+      <input id="excelHudText" maxlength="30" placeholder="EXCEL HUD">
+    </label>
+
+    <div class="logo-preview-wrap">
+      <div class="logo-preview" id="logoPreview">E</div>
+      <div class="logo-preview-title" id="logoPreviewTitle">EXCEL HUD</div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="saveLogoSettings">로고 설정 저장</button>
+    </div>
+
+    <p class="hint">
+      저장한 로고 설정은 새로고침 후에도 유지됩니다.
+      사진 로고는 업로드 후 저장해야 실제 상단 로고에 적용됩니다.
+    </p>
   </div>
 </div>
 
@@ -342,8 +454,61 @@ let state={
 };
 
 let sigPreviewUrl="";
+let logoImageUrl="";
 
+/* 공통 입력값 */
 const val=id=>H.$("#"+id).value;
+
+/* 로고 미리보기 및 상단 적용 */
+function applyLogo(){
+  const s=state.settings||{};
+
+  const mode=s.logoMode||"text";
+  const text=s.logoText||"E";
+  const image=s.logoImageUrl||"";
+  const title=s.excelHudText||"EXCEL HUD";
+
+  const mark=H.$("#brandMark");
+  const preview=H.$("#logoPreview");
+
+  if(mode==="image"&&image){
+    mark.innerHTML=`<img src="${H.esc(image)}" alt="로고">`;
+    preview.innerHTML=`<img src="${H.esc(image)}" alt="로고 미리보기">`;
+  }else{
+    mark.textContent=text;
+    preview.textContent=text;
+  }
+
+  H.$("#brandTitle").textContent=title;
+  H.$("#logoPreviewTitle").textContent=title;
+
+  H.$("#logoMode").value=mode;
+  H.$("#logoText").value=text;
+  H.$("#excelHudText").value=title;
+
+  H.$("#logoTextSettings").hidden=mode!=="text";
+  H.$("#logoImageSettings").hidden=mode!=="image";
+
+  logoImageUrl=image;
+}
+
+/* 로고 입력 미리보기 */
+function previewLogoSettings(){
+  const mode=val("logoMode");
+  const text=val("logoText").trim()||"E";
+  const title=val("excelHudText").trim()||"EXCEL HUD";
+  const preview=H.$("#logoPreview");
+
+  if(mode==="image"&&logoImageUrl){
+    preview.innerHTML=`<img src="${H.esc(logoImageUrl)}" alt="로고 미리보기">`;
+  }else{
+    preview.textContent=text;
+  }
+
+  H.$("#logoPreviewTitle").textContent=title;
+  H.$("#logoTextSettings").hidden=mode!=="text";
+  H.$("#logoImageSettings").hidden=mode!=="image";
+}
 
 /* 순위표 정렬 */
 function sorted(){
@@ -528,6 +693,8 @@ function loadSettings(){
       H.$("#"+k).value=s[k];
     }
   });
+
+  applyLogo();
 }
 
 /* 화면 갱신 */
@@ -558,6 +725,72 @@ H.connect(
       ok?"실시간 연결됨":"연결 재시도 중";
   }
 );
+
+/* 로고 설정 입력 변경 */
+H.$("#logoMode").onchange=previewLogoSettings;
+H.$("#logoText").oninput=previewLogoSettings;
+H.$("#excelHudText").oninput=previewLogoSettings;
+
+/* 로고 사진 선택 */
+H.$("#logoFile").onchange=e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+
+  if(!file.type.startsWith("image/")){
+    H.toast("이미지 파일만 선택할 수 있습니다.",true);
+    e.target.value="";
+    return;
+  }
+
+  const localUrl=URL.createObjectURL(file);
+  H.$("#logoPreview").innerHTML=
+    `<img src="${localUrl}" alt="로고 미리보기">`;
+};
+
+/* 로고 사진 삭제 */
+H.$("#logoRemove").onclick=()=>{
+  logoImageUrl="";
+  H.$("#logoFile").value="";
+  H.$("#logoPreview").textContent=val("logoText").trim()||"E";
+  H.toast("사진 로고 삭제가 선택되었습니다. 저장 버튼을 눌러 적용하세요.");
+};
+
+/* 로고 설정 저장 */
+H.$("#saveLogoSettings").onclick=async()=>{
+  const mode=val("logoMode");
+  const text=val("logoText").trim()||"E";
+  const excelHudText=val("excelHudText").trim()||"EXCEL HUD";
+  const file=H.$("#logoFile").files[0];
+
+  try{
+    let imageUrl=logoImageUrl;
+
+    if(mode==="image"&&file){
+      imageUrl=await H.upload(file);
+    }
+
+    if(mode==="image"&&!imageUrl){
+      throw new Error("사진 로고를 먼저 업로드하세요.");
+    }
+
+    const settings={
+      ...(state.settings||{}),
+      logoMode:mode,
+      logoText:text,
+      logoImageUrl:imageUrl,
+      excelHudText
+    };
+
+    const d=await H.saveState({settings});
+
+    refresh(d.state);
+
+    H.$("#logoFile").value="";
+    H.toast("로고 설정을 저장했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
 
 /* 전체 스트리머 추가 및 수정 */
 H.$("#bjForm").onsubmit=async e=>{
@@ -644,7 +877,6 @@ H.$("#bjRows").onclick=async e=>{
     return;
   }
 
-  /* 개별 점수 초기화 */
   if(t.dataset.zero){
     const streamer=roster[i];
 
@@ -926,6 +1158,7 @@ H.$("#presetDelete").onclick=async()=>{
 /* 순위표 설정 */
 H.$("#saveSettings").onclick=async()=>{
   const settings={
+    ...(state.settings||{}),
     title:val("title"),
     maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),
     unit:val("unit"),
@@ -1055,38 +1288,58 @@ H.$("#sigList").onclick=async e=>{
   const admin=document.getElementById('adminView');
   const embedded=document.getElementById('embeddedView');
   const frame=document.getElementById('viewFrame');
-  // 관리자 안에 포함하는 화면은 리모컨과 시그헌터 컨트롤 두 개뿐입니다.
-  // OBS 송출 화면은 기존처럼 별도 탭에서 직접 엽니다.
+
   const pages={
     remote:'/remote.html',
     'sig-hunter-control':'/sig-hunter-control.html',
     'supporter-rank-control':'/supporter-rank-control.html'
   };
+
   let current='admin';
+
   function show(view,updateHash=true){
-    if(!['admin',...Object.keys(pages)].includes(view)) view='admin';
+    if(!['admin',...Object.keys(pages)].includes(view)){
+      view='admin';
+    }
+
     current=view;
-    tabs.forEach(a=>a.classList.toggle('active',a.dataset.view===view));
+
+    tabs.forEach(a=>
+      a.classList.toggle('active',a.dataset.view===view)
+    );
+
     const isAdmin=view==='admin';
+
     admin.hidden=!isAdmin;
     embedded.hidden=isAdmin;
+
     document.body.classList.toggle('embedded-mode',!isAdmin);
+
     if(!isAdmin){
       const src=pages[view];
-      if(frame.getAttribute('src')!==src) frame.setAttribute('src',src);
+      if(frame.getAttribute('src')!==src){
+        frame.setAttribute('src',src);
+      }
     }
-    if(updateHash && location.hash!=='#'+view){
+
+    if(updateHash&&location.hash!=='#'+view){
       history.replaceState(null,'','#'+view);
     }
+
     window.scrollTo({top:0,behavior:'instant'});
   }
+
   tabs.forEach(a=>a.addEventListener('click',e=>{
-    // target=_blank인 순위표/알림/현재/다음/시그헌터는 기본 새 창 동작을 유지합니다.
-    if(a.target==='_blank') return;
+    if(a.target==='_blank')return;
+
     e.preventDefault();
     show(a.dataset.view);
   }));
-  window.addEventListener('hashchange',()=>show(location.hash.slice(1)||'admin',false));
+
+  window.addEventListener('hashchange',()=>{
+    show(location.hash.slice(1)||'admin',false);
+  });
+
   const initial=location.hash.slice(1)||'admin';
   show(initial,false);
 })();
