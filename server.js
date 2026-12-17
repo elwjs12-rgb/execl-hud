@@ -74,6 +74,8 @@ const initial = () => ({
 
 let state = initial();
 let lastAlert = null;
+let nextSigTimer = null;
+let nextSigPending = false;
 let supabaseStateReady = false;
 let remoteSaveChain = Promise.resolve();
 
@@ -82,6 +84,23 @@ try {
   state = normalizeState(old);
 } catch {
   state = initial();
+}
+
+// 현재 시그가 끝난 뒤 다음 시그는 3초 쉬고 시작합니다.
+function advanceQueueWithGap() {
+  state.current = null;
+  if (nextSigTimer) clearTimeout(nextSigTimer);
+  nextSigPending = state.queue.length > 0;
+  if (!nextSigPending) return;
+  nextSigTimer = setTimeout(() => {
+    nextSigTimer = null;
+    nextSigPending = false;
+    if (!state.paused && !state.current) {
+      state.current = state.queue.shift() || null;
+      if (state.current) state.current.startedAt = Date.now();
+      push();
+    }
+  }, 3000);
 }
 
 // ==============================
@@ -675,7 +694,7 @@ app.post('/api/site/send', requireViewer, (req, res) => {
   const user = req.siteUser;
   const sig = state.sigs.find(x => x.id === String(req.body?.sigId || ''));
   const bj = state.bjs.find(x => x.id === String(req.body?.bjId || ''));
-  const message = String(req.body?.message || '').trim().slice(0, 180);
+  const viewerMessage = String(req.body?.message || '').trim().slice(0, 160);
   if (!sig) return res.status(400).json({ error: '시그를 찾을 수 없습니다.' });
   if (!bj) return res.status(400).json({ error: '후원 대상을 선택하세요.' });
   const price = Math.max(0, Number(sig.price) || 0);
@@ -686,7 +705,8 @@ app.post('/api/site/send', requireViewer, (req, res) => {
   const donorLevelInfo = getSiteLevel(user.totalDonated);
   const donorLevel = donorLevelInfo.level;
   const ev = {
-    id: id(), name: user.nickname || user.username, amount: price, message,
+    id: id(), name: user.nickname || user.username, amount: price,
+    message: `후원 메시지: ${bj.name}${viewerMessage ? ' ' + viewerMessage : ''}`.slice(0, 220),
     donorLevel, donorLevelColor: donorLevelInfo.levelColor,
     sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
     bjId: bj.id, targetName: bj.name, splitParticipants: [], splitAmounts: {},
@@ -699,7 +719,7 @@ app.post('/api/site/send', requireViewer, (req, res) => {
     });
   }
   state.alerts.unshift(ev); state.alerts = state.alerts.slice(0, 100);
-  if (state.current || state.paused) state.queue.push(ev);
+  if (state.current || state.paused || nextSigPending) state.queue.push(ev);
   else { state.current = ev; state.current.startedAt = Date.now(); }
   push();
   res.json({ ok: true, balance: user.balance, event: ev });
@@ -1470,7 +1490,7 @@ app.post('/api/donation', (req, res) => {
   state.alerts.unshift(ev);
   state.alerts = state.alerts.slice(0, 100);
 
-  if (state.current || state.paused) {
+  if (state.current || state.paused || nextSigPending) {
     state.queue.push(ev);
   } else {
     state.current = ev;
@@ -1578,16 +1598,7 @@ app.post('/api/queue/complete', (req, res) => {
       state.history = state.history.slice(0, 200);
     }
 
-    state.current = null;
-
-    if (!state.paused) {
-      state.current = state.queue.shift() || null;
-    }
-
-    if (state.current) {
-      state.current.startedAt = Date.now();
-    }
-
+    advanceQueueWithGap();
     push();
 
     return res.json({ ok: true, state: clientState() });
@@ -1603,7 +1614,7 @@ app.post('/api/queue/complete', (req, res) => {
 app.post('/api/queue/pause', (req, res) => {
   state.paused = !!req.body?.paused;
 
-  if (!state.paused && !state.current) {
+  if (!state.paused && !state.current && !nextSigPending) {
     state.current = state.queue.shift() || null;
   }
 
@@ -1679,16 +1690,7 @@ app.post('/api/replay', (req, res) => {
 });
 
 app.post('/api/alert/stop', (req, res) => {
-  state.current = null;
-
-  if (!state.paused) {
-    state.current = state.queue.shift() || null;
-  }
-
-  if (state.current) {
-    state.current.startedAt = Date.now();
-  }
-
+  advanceQueueWithGap();
   push();
   broadcast({ type: 'alertstop' });
 
