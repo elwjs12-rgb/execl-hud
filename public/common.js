@@ -2,7 +2,16 @@
 (() => {
   const $ = (s, r=document) => r.querySelector(s);
   const $$ = (s, r=document) => [...r.querySelectorAll(s)];
-  const key = () => sessionStorage.getItem("HUD_KEY") || new URLSearchParams(location.search).get("key") || "";
+  const displayPages = new Set(["rank.html", "alert.html", "current.html", "next.html", "sig-hunter.html"]);
+  const urlKey = () => new URLSearchParams(location.search).get("key") || "";
+  const key = () => urlKey() || sessionStorage.getItem("HUD_KEY") || "";
+
+  // OBS/display pages require a key by default. Supplying ?key=... authenticates automatically.
+  // A manually entered key is kept only for this browser tab/session.
+  if (displayPages.has(location.pathname.split("/").pop()) && !key()) {
+    const entered = prompt("HUD_KEY를 입력하세요. OBS 주소에 ?key=키값을 붙이면 자동 인증됩니다.");
+    if (entered && entered.trim()) sessionStorage.setItem("HUD_KEY", entered.trim());
+  }
   const api = async (url, options={}) => {
     const headers = {...(options.headers||{}), "x-hud-key": key()};
     if (options.body && !(options.body instanceof Blob)) headers["Content-Type"] = "application/json";
