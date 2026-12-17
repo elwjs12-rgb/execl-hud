@@ -912,7 +912,8 @@ app.get('/api/site/admin/users/:id/history', requireSiteAdmin, async (req, res) 
   const user = state.siteUsers.find(x => x.id === req.params.id);
   if (!user) return res.status(404).json({ error: '계정을 찾을 수 없습니다.' });
   const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 50));
-  const offset = Math.max(0, Math.min(500000, Number.parseInt(req.query.offset, 10) || 0));
+  const requestedOffset = Number.parseInt(req.query.offset, 10) || 0;
+  const offset = Number.isSafeInteger(requestedOffset) ? Math.max(0, requestedOffset) : 0;
   try {
     const result = await getSiteDonationHistory(user.id, limit, offset);
     res.json({ user: { id: user.id, username: user.username, nickname: user.nickname }, rows: result.rows, total: result.total, limit, offset });
