@@ -783,7 +783,7 @@ app.post('/api/site/send', requireViewer, (req, res) => {
   const targetName = participants.map(formatTargetName).join(', ');
   const ev = {
     id: id(), name: anonymous ? '익명' : (user.nickname || user.username), amount: price,
-    anonymous, siteUsername: user.username,
+    anonymous, siteUsername: user.username, siteUserId: user.id,
     message: composeDonationMessage(targetName, viewerMessage),
     donorLevel, donorLevelColor: anonymous ? '#b8becb' : donorLevelInfo.levelColor,
     sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
@@ -825,6 +825,31 @@ app.post('/api/site/admin/login', (req, res) => {
 });
 
 app.get('/api/site/admin/users', requireSiteAdmin, (req, res) => res.json({ users: state.siteUsers.map(safeUser) }));
+app.get('/api/site/admin/users/:id/donations', requireSiteAdmin, (req, res) => {
+  const user = state.siteUsers.find(x => x.id === req.params.id);
+  if (!user) return res.status(404).json({ error: '계정을 찾을 수 없습니다.' });
+  const all = [
+    ...(Array.isArray(state.history) ? state.history.map(x => ({ ...x, recordStatus: '완료' })) : []),
+    ...(Array.isArray(state.queue) ? state.queue.map(x => ({ ...x, recordStatus: '대기' })) : []),
+    ...(state.current ? [{ ...state.current, recordStatus: '재생 중' }] : [])
+  ];
+  const seen = new Set();
+  const donations = all.filter(x => {
+    const match = (x.siteUserId && String(x.siteUserId) === String(user.id)) ||
+      (!x.siteUserId && x.siteUsername && String(x.siteUsername).toLowerCase() === String(user.username).toLowerCase());
+    const key = String(x.id || '');
+    if (!match || (key && seen.has(key))) return false;
+    if (key) seen.add(key);
+    return true;
+  }).map(x => ({
+    id: String(x.id || ''), sigName: String(x.sigName || x.sig || '시그'),
+    amount: Math.max(0, Number(x.amount) || 0), message: String(x.message || ''),
+    targetName: String(x.targetName || ''), donorLevel: String(x.donorLevel || ''),
+    createdAt: Number(x.enqueuedAt || x.createdAt || x.startedAt || 0),
+    recordStatus: x.recordStatus
+  })).sort((a,b) => b.createdAt - a.createdAt);
+  res.json({ user: { id: user.id, username: user.username, nickname: user.nickname }, donations });
+});
 app.post('/api/site/admin/users/:id/balance', requireSiteAdmin, (req, res) => {
   const user = state.siteUsers.find(x => x.id === req.params.id);
   if (!user) return res.status(404).json({ error: '계정을 찾을 수 없습니다.' });
@@ -902,7 +927,7 @@ app.put('/api/supporter-rank/config', (req, res) => {
     titleColor: color(b.titleColor, d.titleColor),
     nameColor: color(b.nameColor, d.nameColor),
     amountColor: color(b.amountColor, d.amountColor),
-    background: color(b.background, d.background) === 'transparent' ? 'transparent' : color(b.background, d.background),
+    background: b.background === 'transparent' ? 'transparent' : color(b.background, d.background === 'transparent' ? '#101010' : d.background),
     maxRows: Math.max(3, Math.min(30, Math.floor(Number(b.maxRows) || d.maxRows || 10)))
   };
   push(); res.json({ ok: true, design: state.supporterRank.design });
