@@ -32,6 +32,7 @@ const initial = () => ({
     accent: '#f5bd55',
     unit: '점',
     duration: 7,
+    sigGapSeconds: 1.5,
     maxRows: 15,
     sortMode: 'amount'
   },
@@ -87,7 +88,7 @@ try {
   state = initial();
 }
 
-// 현재 시그가 끝난 뒤 다음 시그는 3초 쉬고 시작합니다.
+// 현재 시그가 끝난 뒤 설정된 시간만큼 쉬고 다음 시그를 시작합니다.
 function advanceQueueWithGap() {
   state.current = null;
   if (nextSigTimer) clearTimeout(nextSigTimer);
@@ -101,7 +102,7 @@ function advanceQueueWithGap() {
       if (state.current) state.current.startedAt = Date.now();
       push();
     }
-  }, 3000);
+  }, Math.max(0, Math.min(30000, Number(state.settings?.sigGapSeconds ?? 1.5) * 1000)));
 }
 
 // ==============================
