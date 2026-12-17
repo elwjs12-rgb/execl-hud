@@ -743,8 +743,13 @@ app.put('/api/site/admin/config', requireSiteAdmin, (req, res) => {
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 
-// OBS browser source: key is supplied in the URL, so browser-source prompt is not required.
-app.get('/api/display/state', (req, res) => res.json(clientState()));
+// Display state is protected like every other HUD endpoint. A valid ?key=... URL
+// parameter or x-hud-key header is required; display pages use the URL key automatically.
+app.get('/api/display/state', (req, res) =>
+  (authorized(req) || (!!KEY && req.query?.key === KEY))
+    ? res.json(clientState())
+    : res.status(401).json({ error: '인증 코드가 올바르지 않습니다.' })
+);
 
 app.get('/api/state', (req, res) =>
   authorized(req)
