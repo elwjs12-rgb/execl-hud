@@ -166,6 +166,17 @@ function normalizeState(raw) {
     }
   };
 
+  const cleanLegacyMessage = event => {
+    if (event && typeof event.message === 'string') {
+      event.message = event.message.replace(/^후원 메시지\s*:\s*/, '');
+    }
+    return event;
+  };
+  next.alerts = next.alerts.map(cleanLegacyMessage);
+  next.queue = next.queue.map(cleanLegacyMessage);
+  next.history = next.history.map(cleanLegacyMessage);
+  if (next.current) next.current = cleanLegacyMessage(next.current);
+
   next.streamers = next.streamers
     .map(normalizeStreamer)
     .filter(s => s.name);
@@ -658,7 +669,7 @@ app.get('/api/site/public', (req, res) => {
   res.json({
     config: state.siteConfig,
     sigs: state.sigs.map(x => ({ id: x.id, name: x.name, price: x.price, url: x.url })),
-    bjs: state.bjs.map(x => ({ id: x.id, name: x.name }))
+    bjs: state.bjs.map(x => ({ id: x.id, name: x.name, grade: x.grade || '' }))
   });
 });
 
@@ -696,16 +707,65 @@ app.post('/api/site/login', (req, res) => {
 
 app.get('/api/site/me', requireViewer, (req, res) => res.json({ user: safeUser(req.siteUser) }));
 
+function formatTargetName(person) {
+  const grade = String(person?.grade || '').trim();
+  const name = String(person?.name || '').trim();
+  return [grade, name].filter(Boolean).join(' ');
+}
+
+// 이벤트별 점수 반영 내역을 먼저 되돌린 뒤 새 대상에게 다시 배분합니다.
+// 따라서 같은 기록을 여러 번 수정해도 점수가 중복 누적되지 않습니다.
+function setEventScoreParticipants(event, participantIds) {
+  const applied = event.scoreApplied && typeof event.scoreApplied === 'object' ? event.scoreApplied : {};
+  const previous = event.replay ? {} : (Object.keys(applied).length ? applied : (event.splitAmounts && typeof event.splitAmounts === 'object' ? event.splitAmounts : {}));
+  for (const [pid, raw] of Object.entries(previous)) {
+    const share = Math.max(0, Number(raw) || 0);
+    const active = state.bjs.find(x => String(x.id) === String(pid));
+    const master = state.streamers.find(x => String(x.id) === String(pid));
+    if (active) active.amount = Math.max(0, (Number(active.amount) || 0) - share);
+    if (master) master.amount = Math.max(0, (Number(master.amount) || 0) - share);
+  }
+  const ids = [...new Set((participantIds || []).map(String))];
+  const people = ids.map(pid => state.bjs.find(x => String(x.id) === pid));
+  if (people.some(x => !x)) throw new Error('참여 스트리머 정보를 찾을 수 없습니다.');
+  const allocations = {};
+  const amount = Math.max(0, Number(event.amount) || 0);
+  if (!event.replay && people.length) {
+    const each = Math.floor(amount / people.length);
+    const remainder = amount - each * people.length;
+    people.forEach((person, index) => {
+      const share = each + (index === 0 ? remainder : 0);
+      person.amount = (Number(person.amount) || 0) + share;
+      const master = state.streamers.find(x => String(x.id) === String(person.id));
+      if (master) master.amount = (Number(master.amount) || 0) + share;
+      allocations[person.id] = share;
+    });
+  }
+  event.scoreApplied = { ...allocations };
+  event.splitAmounts = { ...allocations };
+  event.splitParticipants = people.map(person => ({ id: person.id, name: person.name, amount: allocations[person.id] }));
+  event.participantIds = people.map(x => x.id);
+  event.bjId = people[0]?.id || '';
+  event.targetName = people.length ? people.map(formatTargetName).join(', ') : '미지정';
+  return people;
+}
+
+function composeDonationMessage(targetName, customMessage) {
+  const target = targetName && targetName !== '미지정' ? targetName : '';
+  const extra = String(customMessage || '').trim();
+  return [target, extra].filter(Boolean).join(' · ').slice(0, 220);
+}
+
 app.post('/api/site/send', requireViewer, (req, res) => {
   const user = req.siteUser;
   const sig = state.sigs.find(x => x.id === String(req.body?.sigId || ''));
-  const bj = state.bjs.find(x => x.id === String(req.body?.bjId || ''));
+  const ids = Array.isArray(req.body?.bjIds) ? req.body.bjIds.map(String) : [String(req.body?.bjId || '')].filter(Boolean);
+  const participants = [...new Set(ids)].map(pid => state.bjs.find(x => x.id === pid));
   const viewerMessage = String(req.body?.message || '').trim().slice(0, 160);
   if (!sig) return res.status(400).json({ error: '시그를 찾을 수 없습니다.' });
-  if (!bj) return res.status(400).json({ error: '후원 대상을 선택하세요.' });
+  if (!participants.length || participants.some(x => !x)) return res.status(400).json({ error: '후원 대상을 한 명 이상 선택하세요.' });
   const price = Math.max(0, Number(sig.price) || 0);
   if (price <= 0 || user.balance < price) return res.status(400).json({ error: '보유 잔액이 부족합니다.' });
-  // 잔액 차감과 큐 등록을 한 요청 안에서 처리합니다.
   user.balance -= price;
   user.totalDonated = Math.max(0, Number(user.totalDonated) || 0) + price;
   const anonymous = req.body?.anonymous === true;
@@ -720,15 +780,18 @@ app.post('/api/site/send', requireViewer, (req, res) => {
     ranks.sort((a,b) => b.amount - a.amount || a.updatedAt - b.updatedAt);
     state.supporterRank.entries = ranks.slice(0, 200);
   }
+  const targetName = participants.map(formatTargetName).join(', ');
   const ev = {
     id: id(), name: anonymous ? '익명' : (user.nickname || user.username), amount: price,
     anonymous, siteUsername: user.username,
-    message: `후원 메시지: ${bj.name}${viewerMessage ? ' ' + viewerMessage : ''}`.slice(0, 220),
+    message: composeDonationMessage(targetName, viewerMessage),
     donorLevel, donorLevelColor: anonymous ? '#b8becb' : donorLevelInfo.levelColor,
     sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
-    bjId: bj.id, targetName: bj.name, splitParticipants: [], splitAmounts: {},
+    bjId: participants[0].id, targetName, participantIds: participants.map(x => x.id),
+    splitParticipants: [], splitAmounts: {}, scoreApplied: {},
     enqueuedAt: Date.now(), source: 'viewer-site'
   };
+  setEventScoreParticipants(ev, participants.map(x => x.id));
   if (state.sigHunter?.autoSoldOut) {
     state.sigHunter.tiles = Array.from({ length: state.sigHunter.count }, (_, i) => {
       const tile = state.sigHunter.tiles?.[i] || { sigId: '', soldOut: false };
@@ -1465,27 +1528,6 @@ app.post('/api/donation', (req, res) => {
 
   const splitAmounts = {};
 
-  if (participants.length > 0) {
-    const each = Math.floor(amount / participants.length);
-    const remainder = amount - each * participants.length;
-
-    participants.forEach((person, index) => {
-      const share = each + (index === 0 ? remainder : 0);
-
-      person.amount = (Number(person.amount) || 0) + share;
-
-      const master = state.streamers.find(
-        s => s.id === person.id
-      );
-
-      if (master) {
-        master.amount = (Number(master.amount) || 0) + share;
-      }
-
-      splitAmounts[person.id] = share;
-    });
-  }
-
   // 리모컨에서 특정 시그를 전송하면, 자동 품절 모드일 때
   // 시그헌터에 같은 시그가 여러 칸 있어도 해당 칸을 모두 품절 처리합니다.
   // 기존에 수동으로 지정한 다른 품절 상태는 절대 해제하지 않습니다.
@@ -1506,22 +1548,16 @@ app.post('/api/donation', (req, res) => {
     id: id(),
     name: name || '익명',
     amount,
-    message: String(b.message || '').slice(0, 180),
+    message: composeDonationMessage(participants.map(formatTargetName).join(', '), b.message),
     sig: sig?.url || '',
     audio: sig?.audioUrl || '',
     sigName: sig?.name || '',
-    bjId: bj?.id || '',
-    targetName: participants.length
-      ? participants.map(x => x.name).join(' + ')
-      : '미지정',
-    splitParticipants: participants.map(x => ({
-      id: x.id,
-      name: x.name,
-      amount: splitAmounts[x.id]
-    })),
-    splitAmounts,
+    bjId: participants[0]?.id || bj?.id || '',
+    targetName: participants.length ? participants.map(formatTargetName).join(', ') : '미지정',
+    splitParticipants: [], splitAmounts: {}, scoreApplied: {}, participantIds: [],
     enqueuedAt: Date.now()
   };
+  if (participants.length) setEventScoreParticipants(ev, participants.map(x => x.id));
 
   lastAlert = ev;
 
@@ -1548,6 +1584,28 @@ app.post('/api/donation', (req, res) => {
 // 대기열 전체 비우기
 // 현재 재생 중인 시그는 유지
 // ==============================
+
+app.post('/api/event/:id/update', (req, res) => {
+  const eventId = String(req.params.id);
+  const event = (state.current?.id === eventId ? state.current : null)
+    || state.queue.find(x => x.id === eventId)
+    || state.history.find(x => x.id === eventId);
+  if (!event) return res.status(404).json({ error: '수정할 후원 기록을 찾을 수 없습니다.' });
+  const ids = Array.isArray(req.body?.participantIds) ? req.body.participantIds.map(String) : [];
+  const people = ids.map(pid => state.bjs.find(x => x.id === pid));
+  if (people.some(x => !x)) return res.status(400).json({ error: '선택한 스트리머를 찾을 수 없습니다.' });
+  try {
+    setEventScoreParticipants(event, ids);
+    const custom = String(req.body?.customMessage ?? '').trim().slice(0, 180);
+    event.message = composeDonationMessage(event.targetName, custom);
+    const alert = state.alerts.find(x => x.id === eventId);
+    if (alert) Object.assign(alert, event);
+    push();
+    return res.json({ ok: true, event, state: clientState() });
+  } catch (e) {
+    return res.status(400).json({ error: e.message || '후원 기록 수정에 실패했습니다.' });
+  }
+});
 
 app.post('/api/queue/clear', (req, res) => {
   const count = state.queue.length;
