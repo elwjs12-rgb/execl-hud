@@ -51,6 +51,7 @@ const initial = () => ({
     gap: 6,
     radius: 8,
     tileBackground: '#171b28',
+    autoSoldOut: false,
     tiles: [],
     rolling: false
   }
@@ -114,6 +115,7 @@ function normalizeState(raw) {
       gap: Math.max(0, Math.min(24, Number(old.sigHunter?.gap) || 6)),
       radius: Math.max(0, Math.min(30, Number(old.sigHunter?.radius) || 8)),
       tileBackground: /^#[0-9a-fA-F]{6}$/.test(old.sigHunter?.tileBackground || '') ? old.sigHunter.tileBackground : '#171b28',
+      autoSoldOut: !!old.sigHunter?.autoSoldOut,
       tiles: Array.isArray(old.sigHunter?.tiles) ? old.sigHunter.tiles.slice(0, 20).map(t => ({
         sigId: String(t?.sigId || ''),
         soldOut: !!t?.soldOut
@@ -664,6 +666,7 @@ app.put('/api/sig-hunter', (req, res) => {
     gap: Math.max(0, Math.min(24, Number(body.gap) || 0)),
     radius: Math.max(0, Math.min(30, Number(body.radius) || 0)),
     tileBackground: /^#[0-9a-fA-F]{6}$/.test(body.tileBackground || '') ? body.tileBackground : state.sigHunter.tileBackground,
+    autoSoldOut: body.autoSoldOut === undefined ? !!state.sigHunter.autoSoldOut : !!body.autoSoldOut,
     tiles,
     rolling: false
   };
@@ -1157,6 +1160,22 @@ app.post('/api/donation', (req, res) => {
 
       splitAmounts[person.id] = share;
     });
+  }
+
+  // 리모컨에서 특정 시그를 전송하면, 자동 품절 모드일 때
+  // 시그헌터에 같은 시그가 여러 칸 있어도 해당 칸을 모두 품절 처리합니다.
+  // 기존에 수동으로 지정한 다른 품절 상태는 절대 해제하지 않습니다.
+  if (sig && state.sigHunter?.autoSoldOut) {
+    let matched = false;
+    state.sigHunter.tiles = Array.from({ length: state.sigHunter.count }, (_, index) => {
+      const tile = state.sigHunter.tiles?.[index] || { sigId: '', soldOut: false };
+      if (String(tile.sigId) === String(sig.id)) {
+        matched = true;
+        return { ...tile, soldOut: true };
+      }
+      return { ...tile };
+    });
+    if (matched) console.log(`[시그헌터] 자동 품절: ${sig.name}`);
   }
 
   const ev = {
