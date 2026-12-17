@@ -572,8 +572,37 @@ function requireSiteAdmin(req, res, next) {
   if (!token || token.role !== 'site-admin') return res.status(401).json({ error: '사이트 관리자 로그인이 필요합니다.' });
   next();
 }
+const SITE_LEVELS = [
+  { name: 'General', threshold: 0 },
+  { name: 'VIP', threshold: 500000 },
+  { name: 'MVP', threshold: 1000000 },
+  { name: 'NOVEL', threshold: 2000000 },
+  { name: 'BLACK', threshold: 5000000 },
+  { name: 'SAPPHIRE', threshold: 10000000 }
+];
+function getSiteLevel(totalDonated) {
+  const total = Math.max(0, Number(totalDonated) || 0);
+  let currentIndex = 0;
+  for (let i = 1; i < SITE_LEVELS.length; i++) {
+    if (total >= SITE_LEVELS[i].threshold) currentIndex = i;
+    else break;
+  }
+  const current = SITE_LEVELS[currentIndex];
+  const next = SITE_LEVELS[currentIndex + 1] || null;
+  return {
+    level: current.name,
+    totalDonated: total,
+    nextLevel: next ? next.name : null,
+    nextThreshold: next ? next.threshold : null,
+    remaining: next ? Math.max(0, next.threshold - total) : 0
+  };
+}
 function safeUser(user) {
-  return { id: user.id, username: user.username, nickname: user.nickname, balance: user.balance, createdAt: user.createdAt, disabled: !!user.disabled };
+  return {
+    id: user.id, username: user.username, nickname: user.nickname,
+    balance: user.balance, createdAt: user.createdAt, disabled: !!user.disabled,
+    ...getSiteLevel(user.totalDonated)
+  };
 }
 function usernameValid(v) { return /^[A-Za-z0-9_]{4,20}$/.test(String(v || '')); }
 
@@ -594,7 +623,7 @@ app.post('/api/site/signup', (req, res) => {
   if (password.length < 8 || password.length > 72) return res.status(400).json({ error: '비밀번호는 8~72자로 입력하세요.' });
   if (!/^\d{4}$/.test(pin)) return res.status(400).json({ error: '2차 인증번호는 숫자 4자리여야 합니다.' });
   if (state.siteUsers.some(x => x.username.toLowerCase() === username.toLowerCase())) return res.status(409).json({ error: '이미 사용 중인 아이디입니다.' });
-  const user = { id: id(), username, nickname: nickname || username, passwordHash: hashSecret(password), pinHash: hashSecret(pin), balance: 0, createdAt: Date.now(), disabled: false };
+  const user = { id: id(), username, nickname: nickname || username, passwordHash: hashSecret(password), pinHash: hashSecret(pin), balance: 0, totalDonated: 0, createdAt: Date.now(), disabled: false };
   state.siteUsers.push(user);
   push();
   res.json({ ok: true, token: signToken({ uid: user.id, role: 'viewer' }), user: safeUser(user) });
@@ -630,8 +659,11 @@ app.post('/api/site/send', requireViewer, (req, res) => {
   if (price <= 0 || user.balance < price) return res.status(400).json({ error: '보유 잔액이 부족합니다.' });
   // 잔액 차감과 큐 등록을 한 요청 안에서 처리합니다.
   user.balance -= price;
+  user.totalDonated = Math.max(0, Number(user.totalDonated) || 0) + price;
+  const donorLevel = getSiteLevel(user.totalDonated).level;
   const ev = {
     id: id(), name: user.nickname || user.username, amount: price, message,
+    donorLevel,
     sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
     bjId: bj.id, targetName: bj.name, splitParticipants: [], splitAmounts: {},
     enqueuedAt: Date.now(), source: 'viewer-site'
@@ -710,6 +742,9 @@ app.put('/api/site/admin/config', requireSiteAdmin, (req, res) => {
 
 
 app.get('/health', (req, res) => res.json({ ok: true }));
+
+// OBS browser source: key is supplied in the URL, so browser-source prompt is not required.
+app.get('/api/display/state', (req, res) => res.json(clientState()));
 
 app.get('/api/state', (req, res) =>
   authorized(req)
