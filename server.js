@@ -48,7 +48,15 @@ const initial = () => ({
   siteConfig: {
     name: '시그 후원',
     subtitle: '원하는 시그를 선택해 후원해 보세요',
-    accent: '#d7a64a'
+    accent: '#d7a64a',
+    levels: [
+      { name: 'General', threshold: 0, color: '#c6cbd4' },
+      { name: 'VIP', threshold: 500000, color: '#f2aeb9' },
+      { name: 'MVP', threshold: 1000000, color: '#c4a5ff' },
+      { name: 'NOVEL', threshold: 2000000, color: '#83c9ff' },
+      { name: 'BLACK', threshold: 5000000, color: '#b7bdca' },
+      { name: 'SAPPHIRE', threshold: 10000000, color: '#65e0df' }
+    ]
   },
   siteUsers: [],
   sigHunter: {
@@ -101,7 +109,7 @@ function normalizeState(raw) {
     ...defaults,
     ...old,
     settings: { ...defaults.settings, ...(old.settings || {}) },
-    siteConfig: { ...defaults.siteConfig, ...(old.siteConfig || {}) },
+    siteConfig: { ...defaults.siteConfig, ...(old.siteConfig || {}), levels: normalizeSiteLevels(old.siteConfig?.levels || defaults.siteConfig.levels) },
     siteUsers: Array.isArray(old.siteUsers) ? old.siteUsers : [],
     bjs: Array.isArray(old.bjs) ? old.bjs : [],
     streamers: Array.isArray(old.streamers)
@@ -572,25 +580,40 @@ function requireSiteAdmin(req, res, next) {
   if (!token || token.role !== 'site-admin') return res.status(401).json({ error: '사이트 관리자 로그인이 필요합니다.' });
   next();
 }
-const SITE_LEVELS = [
-  { name: 'General', threshold: 0 },
-  { name: 'VIP', threshold: 500000 },
-  { name: 'MVP', threshold: 1000000 },
-  { name: 'NOVEL', threshold: 2000000 },
-  { name: 'BLACK', threshold: 5000000 },
-  { name: 'SAPPHIRE', threshold: 10000000 }
-];
+function normalizeSiteLevels(input) {
+  const fallback = [
+    { name: 'General', threshold: 0, color: '#c6cbd4' },
+    { name: 'VIP', threshold: 500000, color: '#f2aeb9' },
+    { name: 'MVP', threshold: 1000000, color: '#c4a5ff' },
+    { name: 'NOVEL', threshold: 2000000, color: '#83c9ff' },
+    { name: 'BLACK', threshold: 5000000, color: '#b7bdca' },
+    { name: 'SAPPHIRE', threshold: 10000000, color: '#65e0df' }
+  ];
+  const source = Array.isArray(input) && input.length ? input.slice(0, 12) : fallback;
+  const levels = source.map((x, i) => ({
+    name: String(x?.name || `LEVEL ${i + 1}`).trim().slice(0, 24) || `LEVEL ${i + 1}`,
+    threshold: i === 0 ? 0 : Math.max(1, Math.floor(Number(x?.threshold) || 1)),
+    color: /^#[0-9a-fA-F]{6}$/.test(x?.color || '') ? x.color : fallback[Math.min(i, fallback.length - 1)].color
+  }));
+  levels[0].threshold = 0;
+  for (let i = 1; i < levels.length; i++) {
+    if (levels[i].threshold <= levels[i - 1].threshold) levels[i].threshold = levels[i - 1].threshold + 1;
+  }
+  return levels;
+}
 function getSiteLevel(totalDonated) {
   const total = Math.max(0, Number(totalDonated) || 0);
+  const levels = normalizeSiteLevels(state.siteConfig?.levels);
   let currentIndex = 0;
-  for (let i = 1; i < SITE_LEVELS.length; i++) {
-    if (total >= SITE_LEVELS[i].threshold) currentIndex = i;
+  for (let i = 1; i < levels.length; i++) {
+    if (total >= levels[i].threshold) currentIndex = i;
     else break;
   }
-  const current = SITE_LEVELS[currentIndex];
-  const next = SITE_LEVELS[currentIndex + 1] || null;
+  const current = levels[currentIndex];
+  const next = levels[currentIndex + 1] || null;
   return {
     level: current.name,
+    levelColor: current.color,
     totalDonated: total,
     nextLevel: next ? next.name : null,
     nextThreshold: next ? next.threshold : null,
@@ -660,10 +683,11 @@ app.post('/api/site/send', requireViewer, (req, res) => {
   // 잔액 차감과 큐 등록을 한 요청 안에서 처리합니다.
   user.balance -= price;
   user.totalDonated = Math.max(0, Number(user.totalDonated) || 0) + price;
-  const donorLevel = getSiteLevel(user.totalDonated).level;
+  const donorLevelInfo = getSiteLevel(user.totalDonated);
+  const donorLevel = donorLevelInfo.level;
   const ev = {
     id: id(), name: user.nickname || user.username, amount: price, message,
-    donorLevel,
+    donorLevel, donorLevelColor: donorLevelInfo.levelColor,
     sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
     bjId: bj.id, targetName: bj.name, splitParticipants: [], splitAmounts: {},
     enqueuedAt: Date.now(), source: 'viewer-site'
@@ -735,7 +759,8 @@ app.put('/api/site/admin/config', requireSiteAdmin, (req, res) => {
   state.siteConfig = {
     name: String(b.name || '시그 후원').trim().slice(0,40),
     subtitle: String(b.subtitle || '').trim().slice(0,100),
-    accent: /^#[0-9a-fA-F]{6}$/.test(b.accent || '') ? b.accent : '#d7a64a'
+    accent: /^#[0-9a-fA-F]{6}$/.test(b.accent || '') ? b.accent : '#d7a64a',
+    levels: normalizeSiteLevels(b.levels ?? state.siteConfig.levels)
   };
   push(); res.json({ ok: true, config: state.siteConfig });
 });
