@@ -43,11 +43,21 @@ let source = null;
 let playToken = 0;
 let playing = false;
 
+const hasUrlKey = !!new URLSearchParams(location.search).get("key");
 const gate = H.$("#audioGate");
 const card = H.$("#alertCard");
 const audioStatus = H.$("#audioStatus");
 const gateStatus = H.$("#gateStatus");
 const enableButton = H.$("#enableAudio");
+
+if (hasUrlKey) {
+  gate.classList.add("gate-hidden");
+  audioReady = true;
+  try {
+    const autoAudio = getAudioContext();
+    autoAudio.resume().catch(() => {});
+  } catch (_) {}
+}
 
 function getAudioContext() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -59,9 +69,11 @@ function getAudioContext() {
     ctx.onstatechange = () => {
       if (ctx && ctx.state !== "running" && pendingEvent?.audio) {
         audioReady = false;
-        gate.classList.remove("gate-hidden");
-        gateStatus.textContent = "오디오 연결이 중단됐습니다. 다시 활성화해 주세요.";
-        enableButton.disabled = false;
+        if (!hasUrlKey) {
+          gate.classList.remove("gate-hidden");
+          gateStatus.textContent = "오디오 연결이 중단됐습니다. 다시 활성화해 주세요.";
+          enableButton.disabled = false;
+        }
       }
     };
   }
@@ -333,10 +345,12 @@ function show(ev) {
   if (ev.audio) {
     if (audioReady && ctx?.state === "running") {
       playPending();
-    } else {
+    } else if (!hasUrlKey) {
       gate.classList.remove("gate-hidden");
       gateStatus.textContent = "시그 음악이 대기 중입니다. 오디오 활성화를 눌러주세요.";
       enableButton.disabled = false;
+    } else {
+      audioStatus.textContent = "브라우저 오디오 정책으로 음악이 자동 재생되지 않을 수 있습니다.";
     }
   } else {
     hideTimer = setTimeout(() => {
