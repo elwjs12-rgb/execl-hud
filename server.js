@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true });
 
@@ -44,6 +45,12 @@ const initial = () => ({
   current: null,
   paused: false,
   history: [],
+  siteConfig: {
+    name: '시그 후원',
+    subtitle: '원하는 시그를 선택해 후원해 보세요',
+    accent: '#d7a64a'
+  },
+  siteUsers: [],
   sigHunter: {
     count: 10,
     borderColor: '#7aa7ff',
@@ -94,6 +101,8 @@ function normalizeState(raw) {
     ...defaults,
     ...old,
     settings: { ...defaults.settings, ...(old.settings || {}) },
+    siteConfig: { ...defaults.siteConfig, ...(old.siteConfig || {}) },
+    siteUsers: Array.isArray(old.siteUsers) ? old.siteUsers : [],
     bjs: Array.isArray(old.bjs) ? old.bjs : [],
     streamers: Array.isArray(old.streamers)
       ? old.streamers
@@ -238,13 +247,17 @@ const send = (ws, obj) => {
 
 const broadcast = obj => wss.clients.forEach(ws => send(ws, obj));
 
+function clientState() {
+  const { siteUsers, ...safe } = state;
+  return safe;
+}
 const push = () => {
   persist();
-  broadcast({ type: 'state', state });
+  broadcast({ type: 'state', state: clientState() });
 };
 
 const authorized = req =>
-  !KEY || req.get('x-hud-key') === KEY;
+  !!KEY && req.get('x-hud-key') === KEY;
 
 // ==============================
 // SUPABASE 공통
@@ -508,11 +521,199 @@ app.use(express.json({ limit: '3mb' }));
 app.use('/uploads', express.static(UP));
 app.use(express.static(path.join(__dirname, 'public')));
 
+
+// ==============================
+// v3.0.0 시청자 후원 사이트 인증
+// ==============================
+const SITE_AUTH_SECRET = process.env.SITE_AUTH_SECRET || '';
+const SITE_ADMIN_PASSWORD = process.env.SITE_ADMIN_PASSWORD || '';
+const loginAttempts = new Map();
+
+function hashSecret(value, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(String(value), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+function verifySecret(value, stored) {
+  try {
+    const [salt, expected] = String(stored || '').split(':');
+    const actual = crypto.scryptSync(String(value), salt, 64);
+    const target = Buffer.from(expected, 'hex');
+    return actual.length === target.length && crypto.timingSafeEqual(actual, target);
+  } catch { return false; }
+}
+function signToken(payload) {
+  if (!SITE_AUTH_SECRET) throw new Error('SITE_AUTH_SECRET 환경변수를 설정해야 합니다.');
+  const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 7 * 86400000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SITE_AUTH_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+function readToken(req) {
+  try {
+    const token = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    const [body, sig] = token.split('.');
+    const expected = crypto.createHmac('sha256', SITE_AUTH_SECRET).update(body).digest('base64url');
+    const a = Buffer.from(sig || '');
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const data = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return data.exp > Date.now() ? data : null;
+  } catch { return null; }
+}
+function requireViewer(req, res, next) {
+  const token = readToken(req);
+  if (!token || token.role !== 'viewer') return res.status(401).json({ error: '로그인이 필요합니다.' });
+  const user = state.siteUsers.find(x => x.id === token.uid && !x.disabled);
+  if (!user) return res.status(401).json({ error: '계정을 찾을 수 없습니다.' });
+  req.siteUser = user;
+  next();
+}
+function requireSiteAdmin(req, res, next) {
+  const token = readToken(req);
+  if (!token || token.role !== 'site-admin') return res.status(401).json({ error: '사이트 관리자 로그인이 필요합니다.' });
+  next();
+}
+function safeUser(user) {
+  return { id: user.id, username: user.username, nickname: user.nickname, balance: user.balance, createdAt: user.createdAt, disabled: !!user.disabled };
+}
+function usernameValid(v) { return /^[A-Za-z0-9_]{4,20}$/.test(String(v || '')); }
+
+app.get('/api/site/public', (req, res) => {
+  res.json({
+    config: state.siteConfig,
+    sigs: state.sigs.map(x => ({ id: x.id, name: x.name, price: x.price, url: x.url })),
+    bjs: state.bjs.map(x => ({ id: x.id, name: x.name }))
+  });
+});
+
+app.post('/api/site/signup', (req, res) => {
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
+  const pin = String(req.body?.pin || '');
+  const nickname = String(req.body?.nickname || username).trim().slice(0, 24);
+  if (!usernameValid(username)) return res.status(400).json({ error: '아이디는 영문/숫자/_ 조합 4~20자로 입력하세요.' });
+  if (password.length < 8 || password.length > 72) return res.status(400).json({ error: '비밀번호는 8~72자로 입력하세요.' });
+  if (!/^\d{4}$/.test(pin)) return res.status(400).json({ error: '2차 인증번호는 숫자 4자리여야 합니다.' });
+  if (state.siteUsers.some(x => x.username.toLowerCase() === username.toLowerCase())) return res.status(409).json({ error: '이미 사용 중인 아이디입니다.' });
+  const user = { id: id(), username, nickname: nickname || username, passwordHash: hashSecret(password), pinHash: hashSecret(pin), balance: 0, createdAt: Date.now(), disabled: false };
+  state.siteUsers.push(user);
+  push();
+  res.json({ ok: true, token: signToken({ uid: user.id, role: 'viewer' }), user: safeUser(user) });
+});
+
+app.post('/api/site/login', (req, res) => {
+  const username = String(req.body?.username || '').trim();
+  const ip = req.ip || 'unknown';
+  const record = loginAttempts.get(ip) || { count: 0, until: 0 };
+  if (record.until > Date.now()) return res.status(429).json({ error: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도하세요.' });
+  const user = state.siteUsers.find(x => x.username.toLowerCase() === username.toLowerCase());
+  const ok = user && !user.disabled && verifySecret(req.body?.password || '', user.passwordHash) && verifySecret(req.body?.pin || '', user.pinHash);
+  if (!ok) {
+    record.count++;
+    if (record.count >= 8) { record.count = 0; record.until = Date.now() + 10 * 60 * 1000; }
+    loginAttempts.set(ip, record);
+    return res.status(401).json({ error: '아이디, 비밀번호 또는 2차 인증번호를 확인하세요.' });
+  }
+  loginAttempts.delete(ip);
+  res.json({ ok: true, token: signToken({ uid: user.id, role: 'viewer' }), user: safeUser(user) });
+});
+
+app.get('/api/site/me', requireViewer, (req, res) => res.json({ user: safeUser(req.siteUser) }));
+
+app.post('/api/site/send', requireViewer, (req, res) => {
+  const user = req.siteUser;
+  const sig = state.sigs.find(x => x.id === String(req.body?.sigId || ''));
+  const bj = state.bjs.find(x => x.id === String(req.body?.bjId || ''));
+  const message = String(req.body?.message || '').trim().slice(0, 180);
+  if (!sig) return res.status(400).json({ error: '시그를 찾을 수 없습니다.' });
+  if (!bj) return res.status(400).json({ error: '후원 대상을 선택하세요.' });
+  const price = Math.max(0, Number(sig.price) || 0);
+  if (price <= 0 || user.balance < price) return res.status(400).json({ error: '보유 잔액이 부족합니다.' });
+  // 잔액 차감과 큐 등록을 한 요청 안에서 처리합니다.
+  user.balance -= price;
+  const ev = {
+    id: id(), name: user.nickname || user.username, amount: price, message,
+    sig: sig.url || '', audio: sig.audioUrl || '', sigName: sig.name,
+    bjId: bj.id, targetName: bj.name, splitParticipants: [], splitAmounts: {},
+    enqueuedAt: Date.now(), source: 'viewer-site'
+  };
+  if (state.sigHunter?.autoSoldOut) {
+    state.sigHunter.tiles = Array.from({ length: state.sigHunter.count }, (_, i) => {
+      const tile = state.sigHunter.tiles?.[i] || { sigId: '', soldOut: false };
+      return String(tile.sigId) === String(sig.id) ? { ...tile, soldOut: true } : { ...tile };
+    });
+  }
+  state.alerts.unshift(ev); state.alerts = state.alerts.slice(0, 100);
+  if (state.current || state.paused) state.queue.push(ev);
+  else { state.current = ev; state.current.startedAt = Date.now(); }
+  push();
+  res.json({ ok: true, balance: user.balance, event: ev });
+});
+
+// 사이트 관리자 로그인: SITE_ADMIN_PASSWORD 환경변수로 별도 보호
+app.post('/api/site/admin/login', (req, res) => {
+  if (!SITE_ADMIN_PASSWORD || !SITE_AUTH_SECRET) return res.status(503).json({ error: 'Render 환경변수 SITE_ADMIN_PASSWORD와 SITE_AUTH_SECRET을 먼저 설정하세요.' });
+  const ip = `admin:${req.ip || 'unknown'}`;
+  const attempt = loginAttempts.get(ip) || { count: 0, until: 0 };
+  if (attempt.until > Date.now()) return res.status(429).json({ error: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도하세요.' });
+  const pass = String(req.body?.password || '');
+  const given = Buffer.from(pass.padEnd(128).slice(0,128));
+  const expected = Buffer.from(SITE_ADMIN_PASSWORD.padEnd(128).slice(0,128));
+  if (!crypto.timingSafeEqual(given, expected) || pass.length !== SITE_ADMIN_PASSWORD.length) {
+    attempt.count++;
+    if (attempt.count >= 8) { attempt.count = 0; attempt.until = Date.now() + 10 * 60 * 1000; }
+    loginAttempts.set(ip, attempt);
+    return res.status(401).json({ error: '관리자 비밀번호가 올바르지 않습니다.' });
+  }
+  loginAttempts.delete(ip);
+  res.json({ ok: true, token: signToken({ role: 'site-admin' }) });
+});
+
+app.get('/api/site/admin/users', requireSiteAdmin, (req, res) => res.json({ users: state.siteUsers.map(safeUser) }));
+app.post('/api/site/admin/users/:id/balance', requireSiteAdmin, (req, res) => {
+  const user = state.siteUsers.find(x => x.id === req.params.id);
+  if (!user) return res.status(404).json({ error: '계정을 찾을 수 없습니다.' });
+  const delta = Number(req.body?.delta);
+  if (!Number.isSafeInteger(delta) || !delta || !Number.isSafeInteger(user.balance + delta) || user.balance + delta < 0) return res.status(400).json({ error: '잔액 변경값을 확인하세요.' });
+  user.balance += delta; push(); res.json({ ok: true, user: safeUser(user) });
+});
+app.patch('/api/site/admin/users/:id', requireSiteAdmin, (req, res) => {
+  const user = state.siteUsers.find(x => x.id === req.params.id);
+  if (!user) return res.status(404).json({ error: '계정을 찾을 수 없습니다.' });
+  const b = req.body || {};
+  if (b.username !== undefined) {
+    const username = String(b.username).trim();
+    if (!usernameValid(username)) return res.status(400).json({ error: '아이디 형식이 올바르지 않습니다.' });
+    if (state.siteUsers.some(x => x.id !== user.id && x.username.toLowerCase() === username.toLowerCase())) return res.status(409).json({ error: '이미 사용 중인 아이디입니다.' });
+    user.username = username;
+  }
+  if (b.nickname !== undefined) user.nickname = String(b.nickname).trim().slice(0,24);
+  if (b.password) { if (String(b.password).length < 8) return res.status(400).json({ error: '비밀번호는 8자 이상이어야 합니다.' }); user.passwordHash = hashSecret(b.password); }
+  if (b.pin) { if (!/^\d{4}$/.test(String(b.pin))) return res.status(400).json({ error: '2차 인증번호는 숫자 4자리여야 합니다.' }); user.pinHash = hashSecret(b.pin); }
+  if (b.disabled !== undefined) user.disabled = !!b.disabled;
+  push(); res.json({ ok: true, user: safeUser(user) });
+});
+app.delete('/api/site/admin/users/:id', requireSiteAdmin, (req, res) => {
+  const before = state.siteUsers.length;
+  state.siteUsers = state.siteUsers.filter(x => x.id !== req.params.id);
+  if (before === state.siteUsers.length) return res.status(404).json({ error: '계정을 찾을 수 없습니다.' });
+  push(); res.json({ ok: true });
+});
+app.put('/api/site/admin/config', requireSiteAdmin, (req, res) => {
+  const b = req.body || {};
+  state.siteConfig = {
+    name: String(b.name || '시그 후원').trim().slice(0,40),
+    subtitle: String(b.subtitle || '').trim().slice(0,100),
+    accent: /^#[0-9a-fA-F]{6}$/.test(b.accent || '') ? b.accent : '#d7a64a'
+  };
+  push(); res.json({ ok: true, config: state.siteConfig });
+});
+
+
 app.get('/health', (req, res) => res.json({ ok: true }));
 
 app.get('/api/state', (req, res) =>
   authorized(req)
-    ? res.json(state)
+    ? res.json(clientState())
     : res.status(401).json({
         error: '인증 코드가 올바르지 않습니다.'
       })
@@ -635,7 +836,7 @@ app.put('/api/state', (req, res) => {
   }
 
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 // ==============================
@@ -672,7 +873,7 @@ app.put('/api/sig-hunter', (req, res) => {
   };
 
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 app.post('/api/sig-hunter/sold', (req, res) => {
@@ -686,7 +887,7 @@ app.post('/api/sig-hunter/sold', (req, res) => {
   tiles[index].soldOut = !!req.body?.soldOut;
   state.sigHunter.tiles = tiles;
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 app.post('/api/sig-hunter/roll', (req, res) => {
@@ -726,7 +927,7 @@ app.post('/api/sig-hunter/roll', (req, res) => {
 
   state.sigHunter.rolling = true;
   push();
-  res.json({ ok: true, state, duration: 2200 });
+  res.json({ ok: true, state: clientState(), duration: 2200 });
 
   setTimeout(() => {
     state.sigHunter.tiles = finalTiles;
@@ -763,7 +964,7 @@ app.post('/api/streamers/:id/reset', (req, res) => {
   res.json({
     ok: true,
     streamer,
-    state
+    state: clientState()
   });
 });
 
@@ -812,7 +1013,7 @@ app.post('/api/presets', (req, res) => {
   state.bjsPresets.push(preset);
 
   push();
-  res.json({ ok: true, preset, state });
+  res.json({ ok: true, preset, state: clientState() });
 });
 
 app.put('/api/presets/:id', (req, res) => {
@@ -848,7 +1049,7 @@ app.put('/api/presets/:id', (req, res) => {
   }
 
   push();
-  res.json({ ok: true, preset, state });
+  res.json({ ok: true, preset, state: clientState() });
 });
 
 app.delete('/api/presets/:id', (req, res) => {
@@ -865,7 +1066,7 @@ app.delete('/api/presets/:id', (req, res) => {
   }
 
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 app.post('/api/presets/:id/load', (req, res) => {
@@ -907,7 +1108,7 @@ app.post('/api/presets/:id/load', (req, res) => {
     .filter(Boolean);
 
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 app.delete('/api/streamers/:id', (req, res) => {
@@ -927,7 +1128,7 @@ app.delete('/api/streamers/:id', (req, res) => {
   }));
 
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 // ==============================
@@ -1052,7 +1253,7 @@ app.post('/api/sig', async (req, res) => {
 
     push();
 
-    res.json({ ok: true, sig, state });
+    res.json({ ok: true, sig, state: clientState() });
   } catch (e) {
     console.error('시그 저장 실패:', e);
 
@@ -1097,7 +1298,7 @@ app.delete('/api/sig/:id', async (req, res) => {
       push();
     }
 
-    res.json({ ok: true, state });
+    res.json({ ok: true, state: clientState() });
   } catch (e) {
     console.error('시그 삭제 실패:', e);
 
@@ -1216,7 +1417,7 @@ app.post('/api/donation', (req, res) => {
   res.json({
     ok: true,
     event: ev,
-    state
+    state: clientState()
   });
 });
 
@@ -1235,7 +1436,7 @@ app.post('/api/queue/clear', (req, res) => {
   res.json({
     ok: true,
     cleared: count,
-    state
+    state: clientState()
   });
 });
 
@@ -1254,7 +1455,7 @@ app.post('/api/history/clear', (req, res) => {
   res.json({
     ok: true,
     cleared: count,
-    state
+    state: clientState()
   });
 });
 
@@ -1284,7 +1485,7 @@ app.post('/api/queue/reorder', (req, res) => {
   state.queue = reordered;
 
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 app.delete('/api/queue/:id', (req, res) => {
@@ -1293,7 +1494,7 @@ app.delete('/api/queue/:id', (req, res) => {
   );
 
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 app.post('/api/queue/complete', (req, res) => {
@@ -1324,12 +1525,12 @@ app.post('/api/queue/complete', (req, res) => {
 
     push();
 
-    return res.json({ ok: true, state });
+    return res.json({ ok: true, state: clientState() });
   }
 
   res.json({
     ok: true,
-    state,
+    state: clientState(),
     ignored: true
   });
 });
@@ -1346,7 +1547,7 @@ app.post('/api/queue/pause', (req, res) => {
   }
 
   push();
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 app.post('/api/queue/replay/:id', (req, res) => {
@@ -1380,7 +1581,7 @@ app.post('/api/queue/replay/:id', (req, res) => {
 
   res.json({
     ok: true,
-    state,
+    state: clientState(),
     event: ev
   });
 });
@@ -1401,14 +1602,14 @@ app.post('/api/replay', (req, res) => {
     return res.json({
       ok: true,
       queued: true,
-      state
+      state: clientState()
     });
   }
 
   res.json({
     ok: true,
     hasAlert: false,
-    state
+    state: clientState()
   });
 });
 
@@ -1426,7 +1627,7 @@ app.post('/api/alert/stop', (req, res) => {
   push();
   broadcast({ type: 'alertstop' });
 
-  res.json({ ok: true, state });
+  res.json({ ok: true, state: clientState() });
 });
 
 // ==============================
@@ -1438,7 +1639,7 @@ server.on('upgrade', (req, socket, head) => {
 
   if (
     u.pathname !== '/ws' ||
-    (KEY && u.searchParams.get('key') !== KEY)
+    (!KEY || u.searchParams.get('key') !== KEY)
   ) {
     socket.write(
       'HTTP/1.1 401 Unauthorized\r\n\r\n'
@@ -1454,7 +1655,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 wss.on('connection', ws => {
-  send(ws, { type: 'state', state });
+  send(ws, { type: 'state', state: clientState() });
 });
 
 // ==============================

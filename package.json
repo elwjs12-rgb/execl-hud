@@ -1,1 +1,13 @@
-{"name":"excel-hud","version":"3.0.0","private":true,"main":"server.js","scripts":{"start":"node server.js"},"dependencies":{"express":"^4.21.2","ws":"^8.18.0"}}
+{
+  "name": "excel-hud",
+  "version": "3.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
