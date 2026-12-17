@@ -319,7 +319,7 @@ function show(ev) {
 
   if (prefix) add("alert-white", prefix);
 
-  if (ev.donorLevel && ev.donorLevel !== "General") add("alert-level", ev.donorLevel + " ");
+  if (ev.donorLevel && ev.donorLevel !== "General") { add("alert-level", ev.donorLevel + " "); const levelEl = headline.querySelector(".alert-level"); if (levelEl && /^#[0-9a-fA-F]{6}$/.test(ev.donorLevelColor || "")) levelEl.style.color = ev.donorLevelColor; }
   add("alert-name", ev.name || "익명");
   add("alert-white", "님 ");
   add("alert-yellow", "후원 " + H.money(ev.amount) + "점");
