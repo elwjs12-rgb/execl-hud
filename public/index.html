@@ -98,15 +98,15 @@ body.embedded-mode #embeddedView { width:100%; }
   <a class="active" href="#admin" data-view="admin">관리자</a>
   <a href="#remote" data-view="remote">리모컨</a>
   <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 컨트롤</a>
-  <a href="#supporter-rank-control" data-view="supporter-rank-control">후원자 순위 관리</a>
   <a href="/site-admin.html" target="_blank" rel="noopener">사이트 관리</a>
-  <a href="/support.html" target="_blank" rel="noopener">후원 사이트</a>
+  <a href="#supporter-rank-control" data-view="supporter-rank-control">후원자 순위 관리</a>
   <a href="/rank.html" target="_blank" rel="noopener" data-view="rank">순위표</a>
   <a href="/alert.html" target="_blank" rel="noopener" data-view="alert">알림화면</a>
   <a href="/current.html" target="_blank" rel="noopener" data-view="current">현재시그</a>
   <a href="/next.html" target="_blank" rel="noopener" data-view="next">다음시그</a>
-  <a href="/sig-hunter.html" target="_blank" rel="noopener" data-view="sig-hunter">시그헌터</a>
   <a href="/supporter-rank.html" target="_blank" rel="noopener" data-view="supporter-rank">후원자 순위</a>
+  <a href="/sig-hunter.html" target="_blank" rel="noopener" data-view="sig-hunter">시그헌터</a>
+  <a href="/support.html" target="_blank" rel="noopener">후원 사이트</a>
 </nav>
 
 <section id="embeddedView" hidden>
@@ -215,6 +215,10 @@ body.embedded-mode #embeddedView { width:100%; }
       <label>
         점수 단위
         <input id="unit" value="점" maxlength="8">
+      </label>
+      <label>
+        시그 사이 대기 시간 (초)
+        <input id="sigGapSeconds" type="number" min="0" max="30" step="0.1" value="1.5">
       </label>
     </div>
 
@@ -516,7 +520,7 @@ function drawSigs(){
 function loadSettings(){
   const s=state.settings||{};
 
-  ["title","maxRows","unit","sortMode"].forEach(k=>{
+  ["title","maxRows","unit","sortMode","sigGapSeconds"].forEach(k=>{
     if(s[k]!==undefined&&H.$("#"+k)){
       H.$("#"+k).value=s[k];
     }
@@ -922,7 +926,8 @@ H.$("#saveSettings").onclick=async()=>{
     title:val("title"),
     maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),
     unit:val("unit"),
-    sortMode:val("sortMode")
+    sortMode:val("sortMode"),
+    sigGapSeconds:Math.max(0,Math.min(30,Number(val("sigGapSeconds"))||0))
   };
 
   try{
