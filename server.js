@@ -45,7 +45,8 @@ const initial = () => ({
   queue: [],
   current: null,
   paused: false,
-  sigLimit: { enabled: false, manwon: 1 },
+  sigLimit: { enabled: false, manwon: 1, declaredAt: null },
+  sigLimitPending: [],
   history: [],
   siteConfig: {
     name: '시그 후원',
@@ -126,7 +127,8 @@ function normalizeStreamer(s) {
 function normalizeSigLimit(value) {
   const manwon = Number(value?.manwon);
   return { enabled: value?.enabled === true && Number.isSafeInteger(manwon) && manwon > 0 && Number.isSafeInteger(manwon * 10000),
-    manwon: Number.isSafeInteger(manwon) && manwon > 0 && Number.isSafeInteger(manwon * 10000) ? manwon : 1 };
+    manwon: Number.isSafeInteger(manwon) && manwon > 0 && Number.isSafeInteger(manwon * 10000) ? manwon : 1,
+    declaredAt: Number.isSafeInteger(value?.declaredAt) && value.declaredAt > 0 ? value.declaredAt : null };
 }
 
 function normalizeState(raw) {
@@ -155,6 +157,8 @@ function normalizeState(raw) {
     current: old.current || null,
     paused: !!old.paused,
     sigLimit: normalizeSigLimit(old.sigLimit),
+    sigLimitPending: Array.isArray(old.sigLimitPending) ? old.sigLimitPending :
+      (Array.isArray(old.history) ? old.history.filter(e => e?.sigLimitSuppressed && !e.sigLimitReleased) : []),
     history: Array.isArray(old.history) ? old.history : [],
     sigHunter: {
       count: Math.max(1, Math.min(20, Number(old.sigHunter?.count) || 10)),
@@ -1000,7 +1004,7 @@ app.put('/api/sig-limit', (req, res) => {
   if (typeof enabled !== 'boolean' || !Number.isSafeInteger(manwon) || manwon < 1 || !Number.isSafeInteger(manwon * 10000)) {
     return res.status(400).json({ error: '제한 금액은 1 이상의 정수 만원 단위로 입력하세요.' });
   }
-  state.sigLimit = { enabled, manwon };
+  state.sigLimit = { enabled, manwon, declaredAt: enabled ? Date.now() : state.sigLimit.declaredAt };
   push();
   res.json({ ok: true, sigLimit: state.sigLimit });
 });
@@ -1008,8 +1012,12 @@ app.put('/api/sig-limit', (req, res) => {
 // 새 시그의 송출 여부만 결정합니다. 점수와 후원 기록은 별도로 유지합니다.
 function deliverDonation(event, sig) {
   const limit = state.sigLimit;
+  if (sig && limit?.enabled && Number(event.amount) <= limit.manwon * 10000) {
+    event.sigLimitAfterDeclaration = true;
+  }
   if (sig && limit?.enabled && Number(event.amount) < limit.manwon * 10000) {
     event.sigLimitSuppressed = true;
+    state.sigLimitPending.push({ ...event });
     state.history.unshift({ ...event, completedAt: Date.now() });
     state.history = state.history.slice(0, 200);
     return;
@@ -1017,6 +1025,29 @@ function deliverDonation(event, sig) {
   if (state.current || state.paused || nextSigPending) state.queue.push(event);
   else { state.current = event; state.current.startedAt = Date.now(); }
 }
+
+// 제한으로 보류한 시그만 재생합니다. 후원 점수는 다시 반영하지 않습니다.
+function enqueueLimitReplay(original) {
+  const record = state.history.find(x => x.id === original.id);
+  const ev = { ...original, ...(record || {}), id: id(), enqueuedAt: Date.now(), replay: true, sigLimitSourceId: original.id };
+  delete ev.completedAt;
+  state.queue.push(ev);
+  state.sigLimitPending = state.sigLimitPending.filter(x => x.id !== original.id);
+  if (record) record.sigLimitReleased = true;
+  return ev;
+}
+
+app.post('/api/sig-limit/replay-pending', (req, res) => {
+  if (state.sigLimit.enabled) return res.status(409).json({ error: '금액 제한을 먼저 해제해 줘.' });
+  const pending = [...state.sigLimitPending];
+  for (const original of pending) enqueueLimitReplay(original);
+  if (!state.current && !state.paused && !nextSigPending && state.queue.length) {
+    state.current = state.queue.shift();
+    state.current.startedAt = Date.now();
+  }
+  push();
+  res.json({ ok: true, count: pending.length, state: clientState() });
+});
 
 // 후원자 순위 디자인 및 독립 초기화 (시그 기록과 별도 보관)
 app.put('/api/supporter-rank/config', (req, res) => {
@@ -1860,6 +1891,16 @@ app.post('/api/queue/replay/:id', (req, res) => {
     enqueuedAt: Date.now(),
     replay: true
   };
+
+  if (state.sigLimitPending.some(x => x.id === old.id)) {
+    const queued = enqueueLimitReplay(old);
+    if (!state.current && !state.paused && !nextSigPending) {
+      state.current = state.queue.shift();
+      state.current.startedAt = Date.now();
+    }
+    push();
+    return res.json({ ok: true, state: clientState(), event: queued });
+  }
 
   delete ev.completedAt;
 
