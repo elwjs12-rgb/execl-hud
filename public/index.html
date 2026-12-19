@@ -211,7 +211,7 @@ body.embedded-mode #embeddedView { width:100%; }
         </tr>
       </thead>
       <tbody id="bjRows">
-        <tr><td colspan="4" class="empty">불러오는 중...</td></tr>
+        <tr><td colspan="3" class="empty">불러오는 중...</td></tr>
       </tbody>
     </table>
   </div>
@@ -235,8 +235,7 @@ body.embedded-mode #embeddedView { width:100%; }
         <tr>
           <th>스트리머</th>
           <th style="text-align:right">점수</th>
-          <th>고정 위치</th>
-          <th>관리</th>
+          <th>상태</th>
         </tr>
       </thead>
       <tbody id="rankRows">
@@ -465,21 +464,22 @@ function previewLogoSettings(){
   H.$("#logoImageSettings").hidden=mode!=="image";
 }
 
-/* 순위표 정렬 */
+/* 순위표 정렬: 고정 위치와 자동 정렬은 순위표 관리 패널에서 설정 */
 function sorted(){
   const a=[...(state.bjs||[])];
-
-  const top=a.filter(x=>x.pin==="top");
-  const bottom=a.filter(x=>x.pin==="bottom");
-  const middle=a.filter(x=>x.pin!=="top"&&x.pin!=="bottom");
-
-  if(state.settings.sortMode!=="manual"){
-    middle.sort((x,y)=>
-      (Number(y.amount)||0)-(Number(x.amount)||0)
-    );
-  }
-
-  return [...top,...middle,...bottom];
+  const settings=state.settings||{};
+  const order=Array.isArray(settings.rankPinOrder)?settings.rankPinOrder:[];
+  const field=settings.rankSortField||'amount';
+  const direction=settings.rankSortDirection==='asc'?1:-1;
+  const pinned=order.map(id=>a.find(x=>String(x.id)===String(id))).filter(Boolean);
+  const pinnedIds=new Set(pinned.map(x=>String(x.id)));
+  const rest=a.filter(x=>!pinnedIds.has(String(x.id)));
+  rest.sort((x,y)=>{
+    const xv=x[field], yv=y[field];
+    if(typeof xv==='number'||typeof yv==='number') return ((Number(xv)||0)-(Number(yv)||0))*direction;
+    return String(xv??'').localeCompare(String(yv??''),'ko')*direction;
+  });
+  return [...pinned,...rest];
 }
 
 /* 전체 스트리머 보관함 */
@@ -525,22 +525,10 @@ function drawRankBjs(){
       <tr>
         <td>${H.esc(b.name)}</td>
         <td class="num">${H.money(b.amount)}</td>
-        <td>
-          <select data-pin="${H.esc(b.id)}">
-            <option value="" ${!b.pin?"selected":""}>고정 안 함</option>
-            <option value="top" ${b.pin==="top"?"selected":""}>상단 고정</option>
-            <option value="bottom" ${b.pin==="bottom"?"selected":""}>하단 고정</option>
-          </select>
-        </td>
-        <td>
-          <div class="actions">
-            <button class="ghost" data-up="${H.esc(b.id)}" aria-label="위로">↑</button>
-            <button class="ghost" data-down="${H.esc(b.id)}" aria-label="아래로">↓</button>
-          </div>
-        </td>
+        <td><span class="pill">순위표 표시 중</span></td>
       </tr>
     `).join("")
-    :'<tr><td colspan="4" class="empty">순위표에 등록된 스트리머가 없습니다.</td></tr>';
+    :'<tr><td colspan="3" class="empty">순위표에 등록된 스트리머가 없습니다.</td></tr>';
 }
 
 /* 프리셋 목록 */
@@ -917,66 +905,6 @@ H.$("#bjRows").onclick=async e=>{
     }catch(err){
       H.toast(err.message,true);
     }
-  }
-};
-
-/* 순위표 고정 위치 변경 */
-H.$("#rankRows").onchange=async e=>{
-  const sel=e.target.closest("[data-pin]");
-  if(!sel)return;
-
-  const bjs=(state.bjs||[]).map(b=>
-    b.id===sel.dataset.pin
-      ?{...b,pin:sel.value}
-      :b
-  );
-
-  try{
-    const d=await H.saveState({bjs});
-    refresh(d.state);
-    H.toast("고정 위치를 저장했습니다.");
-  }catch(err){
-    H.toast(err.message,true);
-  }
-};
-
-/* 순위표 수동 순서 */
-H.$("#rankRows").onclick=async e=>{
-  const t=e.target.closest("button");
-  if(!t)return;
-
-  const id=t.dataset.up||t.dataset.down;
-  if(!id)return;
-
-  if(state.settings.sortMode!=="manual"){
-    return H.toast("수동 순서로 바꾼 뒤 순서를 조정하세요.",true);
-  }
-
-  const a=sorted();
-  const i=a.findIndex(x=>x.id===id);
-  if(i<0)return;
-
-  if(a[i].pin==="top"||a[i].pin==="bottom"){
-    return H.toast("고정된 스트리머는 순서를 이동할 수 없습니다.",true);
-  }
-
-  const middle=a.filter(x=>x.pin!=="top"&&x.pin!=="bottom");
-  const mi=middle.findIndex(x=>x.id===id);
-  const j=t.dataset.up?mi-1:mi+1;
-
-  if(j<0||j>=middle.length)return;
-
-  [middle[mi],middle[j]]=[middle[j],middle[mi]];
-
-  const top=a.filter(x=>x.pin==="top");
-  const bottom=a.filter(x=>x.pin==="bottom");
-  const ordered=[...top,...middle,...bottom];
-
-  try{
-    const d=await H.saveState({bjs:ordered});
-    refresh(d.state);
-  }catch(err){
-    H.toast(err.message,true);
   }
 };
 
