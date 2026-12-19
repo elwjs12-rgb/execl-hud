@@ -461,6 +461,7 @@ body.embedded-mode #embeddedView { width:100%; }
 </main>
 
 <script src="/common.js"></script>
+<script src="/sig-limit-control.js"></script>
 
 <script>
 const H=HUD;
@@ -731,6 +732,7 @@ function loadSettings(){
 
 /* 화면 갱신 */
 function refresh(s){
+  document.dispatchEvent(new CustomEvent("hud-state", { detail: s }));
   state=s;
   drawBjs();
   drawRankBjs();

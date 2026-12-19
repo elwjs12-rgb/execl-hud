@@ -227,6 +227,7 @@ html.embedded-child .app { max-width:none !important; width:100% !important; mar
 <div id="eventEditModal" class="event-edit-overlay" hidden><section class="event-edit-box"><h2 style="margin-top:0">후원 대상 및 메시지 수정</h2><p class="hint">점수를 배분할 스트리머를 여러 명 선택할 수 있습니다.</p><div id="eventEditChoices" class="event-edit-list"></div><label>후원 메시지<textarea id="eventEditMessage" rows="3" maxlength="180" style="width:100%"></textarea></label><div class="event-edit-actions"><button type="button" class="secondary" id="eventEditCancel">취소</button><button type="button" id="eventEditSave">수정 저장</button></div></section></div>
 
 <script src="/common.js"></script>
+<script src="/sig-limit-control.js"></script>
 
 <script>
 const H=HUD;
@@ -420,6 +421,7 @@ function drawQueue(){
 
 /* 서버 상태 반영 */
 function load(s){
+  document.dispatchEvent(new CustomEvent("hud-state", { detail: s }));
   const oldBjId=H.$("#bj").value;
 
   state=s;
