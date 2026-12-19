@@ -173,6 +173,13 @@ html.embedded-child .app { max-width:none !important; width:100% !important; mar
     이후 시그는 멈춘 채 대기합니다.
   </p>
 
+  <h3 style="margin:20px 0 10px">선언 이후 보류 시그</h3>
+  <div class="actions">
+    <button class="secondary" id="playLimitPending" type="button">보류 시그 모두 재생</button>
+    <span id="limitPendingStatus" class="pill"></span>
+  </div>
+  <div id="limitPendingList" class="queue-list"></div>
+
   <h3 style="margin:20px 0 10px">지난 시그 기록</h3>
 
   <div id="historyList" class="queue-list">
@@ -352,6 +359,14 @@ H.$("#splitList").addEventListener("change",e=>{
 /* 대기열 및 기록 표시 */
 function drawQueue(){
   const q=state.queue||[];
+  const pending=state.sigLimitPending||[];
+  H.$("#playLimitPending").disabled=!!state.sigLimit?.enabled||!pending.length;
+  H.$("#limitPendingStatus").textContent=pending.length+"개 보류"+(state.sigLimit?.enabled?" · 제한 해제 후 재생 가능":"");
+  H.$("#limitPendingList").innerHTML=pending.length?pending.map(e=>`
+    <div class="queue-row"><div class="queue-meta">
+      <strong>${H.esc(e.name)}님 · ${H.esc(e.sigName||"시그")}</strong>
+      <small><span class="pill">선언 이후</span> · ${H.money(e.amount)}점 · ${H.esc(e.targetName||"미지정")}</small>
+    </div></div>`).join(''):'<p class="empty">보류된 시그가 없어.</p>';
 
   H.$("#queueCount").textContent=q.length+"개 대기";
 
@@ -371,6 +386,7 @@ function drawQueue(){
 
       <div class="queue-meta">
         <strong>${H.esc(e.name)} → ${H.esc(e.targetName||"미지정")}</strong>
+        ${e.sigLimitAfterDeclaration?'<span class="pill">선언 이후</span>':''}
         <small>
           ${H.esc(e.sigName||"일반 후원")} ·
           ${H.money(e.amount)}점 ·
@@ -399,6 +415,7 @@ function drawQueue(){
     <div class="queue-row">
       <div class="queue-meta">
         <strong>${e.source==='viewer-site'&&!e.anonymous&&e.siteUsername?`${H.esc(e.siteUsername)} • `:''}${H.esc(e.name)}님 · ${H.esc(e.targetName||'미지정')}</strong>
+        ${e.sigLimitAfterDeclaration?'<span class="pill">선언 이후</span>':''}
         <small>
           ${H.esc(e.sigName||'시그')} ·
           ${H.money(e.amount)}점 ·
@@ -628,6 +645,14 @@ H.$("#remoteForm").onsubmit=async e=>{
 };
 
 /* 마지막 알림 재생 */
+H.$("#playLimitPending").onclick=async()=>{
+  try{
+    const result=await H.api('/api/sig-limit/replay-pending',{method:'POST',body:'{}'});
+    load(result.state);
+    H.toast(result.count+'개 시그를 재생 대기열에 추가했어.');
+  }catch(error){ H.toast(error.message,true); }
+};
+
 H.$("#replay").onclick=()=>H.api(
   "/api/replay",
   {method:"POST"}

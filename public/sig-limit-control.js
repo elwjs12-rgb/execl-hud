@@ -7,9 +7,15 @@
   anchor.after(panel);
   const form = panel.querySelector("form"), input = panel.querySelector("input"),
     disable = panel.querySelector("button[type=button]"), status = panel.querySelector("[role=status]");
+  const declared = document.createElement('p');
+  declared.className = 'hint';
+  status.after(declared);
   let current = { enabled: false, manwon: 1 }, dirty = false, busy = false;
   function render() {
     status.textContent = current.enabled ? "시그 금액 제한: " + current.manwon + "만원 이상" : "시그 금액 제한 해제 상태";
+    declared.textContent = '마지막 제한 선언 시각: ' + (current.declaredAt
+      ? new Date(current.declaredAt).toLocaleString('ko-KR', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false })
+      : '기록 없음');
     disable.disabled = busy || !current.enabled;
     form.querySelector("button[type=submit]").disabled = busy;
     if (!dirty) input.value = current.manwon;
