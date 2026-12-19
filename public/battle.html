@@ -10,223 +10,301 @@
 html,body{
  margin:0;width:100%;height:100%;overflow:hidden;
  background:transparent!important;
- color:#fff;
- font-family:Arial,"Noto Sans KR",sans-serif;
+ color:#fff;font-family:Arial,"Noto Sans KR",sans-serif;
 }
-body{display:flex;align-items:flex-start;justify-content:center}
+body{display:grid;place-items:center}
 .stage{
- width:max-content;
- max-width:100vw;
- display:flex;
- align-items:center;
- gap:22px;
- padding:8px 12px;
- background:transparent!important;
+ width:min(100vw,177.7778vh);
+ height:min(100vh,56.25vw);
+ padding:3% 4%;
+ display:grid;
+ grid-template-rows:auto minmax(0,1fr);
+ gap:4%;
  position:relative;
+ background:transparent!important;
+}
+.top{text-align:center}
+.eyebrow{
+ font-size:clamp(10px,1vw,16px);
+ letter-spacing:.38em;
+ color:#c4cad5;
+ font-weight:900;
+}
+.title{
+ margin:.3em 0 0;
+ font-size:clamp(22px,2.7vw,46px);
+ font-weight:1000;
+ letter-spacing:.06em;
+ text-shadow:0 3px 12px #000;
+}
+.versus-grid{
+ display:grid;
+ grid-template-columns:minmax(0,1fr) minmax(100px,.28fr) minmax(0,1fr);
+ gap:2%;
+ align-items:stretch;
+ min-height:0;
 }
 .team{
+ --accent:#ff6478;
+ --glow:rgba(255,65,91,.4);
+ min-width:0;
+ padding:4% 5%;
  display:flex;
  flex-direction:column;
- gap:5px;
- min-width:0;
+ gap:4%;
+ position:relative;
+ overflow:hidden;
+ border:2px solid var(--accent);
+ border-radius:18px;
+ background:linear-gradient(135deg,rgba(40,13,22,.55),rgba(8,10,17,.18));
+ box-shadow:0 0 20px var(--glow),inset 0 0 25px rgba(255,255,255,.035);
 }
-.team.red{align-items:flex-end;text-align:right}
-.team.blue{align-items:flex-start;text-align:left}
+.team:before{
+ content:"";
+ position:absolute;
+ top:0;left:0;right:0;
+ height:4px;
+ background:var(--accent);
+ box-shadow:0 0 16px var(--accent);
+}
+.team.blue{
+ --accent:#69aaff;
+ --glow:rgba(65,140,255,.4);
+ background:linear-gradient(135deg,rgba(12,27,49,.55),rgba(8,10,17,.18));
+}
+.team-head{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:10px;
+ border-bottom:1px solid rgba(255,255,255,.2);
+ padding-bottom:3%;
+}
 .team-name{
- font-size:17px;
+ color:var(--accent);
+ font-size:clamp(17px,2vw,34px);
  font-weight:1000;
  letter-spacing:.04em;
- white-space:nowrap;
+ text-shadow:0 0 14px var(--glow);
+ overflow-wrap:anywhere;
 }
-.red .team-name{color:#ff7785}
-.blue .team-name{color:#83b8ff}
+.team-label{
+ font-size:clamp(9px,.8vw,13px);
+ color:#c4cbd7;
+ font-weight:900;
+ letter-spacing:.12em;
+}
 .total{
- font-size:30px;
- line-height:1.1;
+ font-size:clamp(32px,4.4vw,76px);
  font-weight:1000;
+ line-height:1.05;
+ letter-spacing:-.04em;
  font-variant-numeric:tabular-nums;
+ text-shadow:0 3px 14px #000,0 0 18px var(--glow);
  white-space:nowrap;
- text-shadow:1px 2px 4px #000;
 }
 .unit{
- font-size:13px;
- margin-left:3px;
+ font-size:.3em;
+ margin-left:.25em;
+ color:#e0e5ef;
+ letter-spacing:0;
+}
+.team-meta{
+ color:#bdc5d3;
+ font-size:clamp(10px,.85vw,14px);
  font-weight:800;
+ margin-top:1%;
 }
 .members{
  display:flex;
- flex-wrap:wrap;
- gap:5px 9px;
- max-width:420px;
+ flex-direction:column;
+ gap:7px;
+ min-height:0;
+ overflow:auto;
+ scrollbar-width:none;
 }
-.red .members{justify-content:flex-end}
-.blue .members{justify-content:flex-start}
+.members::-webkit-scrollbar{display:none}
 .member{
  display:flex;
+ justify-content:space-between;
  align-items:center;
- gap:4px;
- font-size:12px;
+ gap:12px;
+ min-width:0;
+ padding:clamp(7px,.8vw,12px) clamp(10px,1vw,16px);
+ border-left:3px solid var(--accent);
+ border-bottom:1px solid rgba(255,255,255,.12);
+ background:linear-gradient(90deg,rgba(255,255,255,.11),rgba(255,255,255,.025));
+ font-size:clamp(12px,1.25vw,21px);
  font-weight:800;
- white-space:nowrap;
- text-shadow:1px 2px 4px #000;
 }
-.member-name{color:#fff}
-.member-score{color:#ffe29a;font-variant-numeric:tabular-nums}
+.member-name{
+ min-width:0;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.member-score{
+ color:#ffe3a1;
+ white-space:nowrap;
+ font-variant-numeric:tabular-nums;
+ font-weight:900;
+}
+.empty{
+ color:#c0c7d4;
+ text-align:center;
+ padding:12px;
+ font-size:13px;
+}
 .middle{
  display:flex;
  flex-direction:column;
  align-items:center;
  justify-content:center;
- gap:5px;
- min-width:90px;
+ gap:14px;
+ min-width:0;
 }
 .vs{
- font-size:23px;
+ font-size:clamp(34px,4vw,66px);
  font-weight:1000;
  font-style:italic;
- text-shadow:1px 2px 5px #000;
+ color:#fff;
+ text-shadow:0 0 12px rgba(255,255,255,.5),0 3px 10px #000;
 }
 .lead{
- font-size:12px;
+ padding:9px 12px;
+ border:1px solid rgba(255,255,255,.45);
+ border-radius:8px;
+ background:rgba(8,10,17,.45);
+ font-size:clamp(10px,.9vw,15px);
  font-weight:1000;
  text-align:center;
+ line-height:1.5;
  white-space:nowrap;
- text-shadow:1px 2px 4px #000;
-}
-.empty{
- color:#ddd;
- font-size:11px;
- text-shadow:1px 2px 4px #000;
+ text-shadow:0 2px 5px #000;
 }
 .stage.off{display:none}
-@media(max-width:600px){
- .stage{gap:10px;padding:5px}
- .team-name{font-size:13px}
- .total{font-size:22px}
- .unit{font-size:10px}
- .middle{min-width:65px}
- .vs{font-size:18px}
- .lead{font-size:10px}
- .members{max-width:180px;gap:4px 6px}
- .member{font-size:10px}
+@media(max-aspect-ratio:4/3){
+ .stage{width:100vw;height:100vh;padding:3% 2%;gap:3%}
+ .versus-grid{grid-template-columns:minmax(0,1fr) 65px minmax(0,1fr);gap:1%}
+ .team{padding:4% 3%;border-radius:12px;gap:3%}
+ .team-name{font-size:clamp(12px,1.8vw,21px)}
+ .total{font-size:clamp(23px,4vw,44px)}
+ .member{font-size:clamp(10px,1.2vw,15px);padding:7px}
+ .middle{gap:8px}
+ .vs{font-size:clamp(22px,3vw,36px)}
+ .lead{font-size:9px;padding:6px}
 }
 </style>
 </head>
 <body>
 <main class="stage off" id="stage">
+ <header class="top">
+  <div class="eyebrow">LIVE MATCH</div>
+  <div class="title" id="title">TEAM BATTLE</div>
+ </header>
 
- <section class="team red">
-  <div class="team-name" id="teamAName">RED TEAM</div>
-  <div class="total">
-   <span id="teamATotal">0</span><span class="unit">점</span>
+ <section class="versus-grid">
+  <article class="team red">
+   <div class="team-head">
+    <div class="team-name" id="teamAName">RED TEAM</div>
+    <div class="team-label">TEAM A</div>
+   </div>
+   <div>
+    <div class="total"><span id="teamATotal">0</span><span class="unit">점</span></div>
+    <div class="team-meta" id="teamAMeta">0명 참여</div>
+   </div>
+   <div class="members" id="teamAMembers">
+    <div class="empty">팀원을 선택하세요</div>
+   </div>
+  </article>
+
+  <div class="middle">
+   <div class="vs">VS</div>
+   <div class="lead" id="lead">동점</div>
   </div>
-  <div class="members" id="teamAMembers">
-   <div class="empty">팀원 없음</div>
-  </div>
+
+  <article class="team blue">
+   <div class="team-head">
+    <div class="team-name" id="teamBName">BLUE TEAM</div>
+    <div class="team-label">TEAM B</div>
+   </div>
+   <div>
+    <div class="total"><span id="teamBTotal">0</span><span class="unit">점</span></div>
+    <div class="team-meta" id="teamBMeta">0명 참여</div>
+   </div>
+   <div class="members" id="teamBMembers">
+    <div class="empty">팀원을 선택하세요</div>
+   </div>
+  </article>
  </section>
-
- <div class="middle">
-  <div class="vs">VS</div>
-  <div class="lead" id="lead">동점</div>
- </div>
-
- <section class="team blue">
-  <div class="team-name" id="teamBName">BLUE TEAM</div>
-  <div class="total">
-   <span id="teamBTotal">0</span><span class="unit">점</span>
-  </div>
-  <div class="members" id="teamBMembers">
-   <div class="empty">팀원 없음</div>
-  </div>
- </section>
-
 </main>
 
 <script src="/common.js"></script>
 <script>
 (()=>{
 'use strict';
-
 const H=HUD;
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.max(0,Number(n)||0).toLocaleString('ko-KR');
 
 function draw(s){
  if(!s)return;
-
  const cfg=s.settings?.battle||{};
  const idsA=Array.isArray(cfg.teamA?.memberIds)?cfg.teamA.memberIds.map(String):[];
  const idsB=Array.isArray(cfg.teamB?.memberIds)?cfg.teamB.memberIds.map(String):[];
  const roster=Array.isArray(s.bjs)?s.bjs:[];
-
  const findMembers=ids=>{
   const set=new Set(ids);
   return roster.filter(x=>set.has(String(x.id)));
  };
-
  const teamA=findMembers(idsA);
  const teamB=findMembers(idsB);
-
- const sum=members=>
-  members.reduce((total,x)=>total+Math.max(0,Number(x.amount)||0),0);
-
- const scoreA=sum(teamA);
- const scoreB=sum(teamB);
+ const sum=members=>members.reduce((total,x)=>total+Math.max(0,Number(x.amount)||0),0);
+ const scoreA=sum(teamA),scoreB=sum(teamB);
  const diff=Math.abs(scoreA-scoreB);
-
  const nameA=String(cfg.teamA?.name||'RED TEAM');
  const nameB=String(cfg.teamB?.name||'BLUE TEAM');
 
  $('stage').classList.toggle('off',cfg.enabled!==true);
-
+ $('title').textContent=String(cfg.title||'TEAM BATTLE');
  $('teamAName').textContent=nameA;
  $('teamBName').textContent=nameB;
-
  $('teamATotal').textContent=fmt(scoreA);
  $('teamBTotal').textContent=fmt(scoreB);
+ $('teamAMeta').textContent=teamA.length+'명 참여';
+ $('teamBMeta').textContent=teamB.length+'명 참여';
 
  const render=(members,side)=>{
   const box=$(side==='A'?'teamAMembers':'teamBMembers');
-
-  box.innerHTML=members.length
-   ?members.map(x=>
-    `<div class="member">
-      <span class="member-name">${H.esc(x.name||'이름 없음')}</span>
-      <span class="member-score">${fmt(x.amount)}점</span>
-    </div>`
-   ).join('')
-   :'<div class="empty">팀원 없음</div>';
+  box.innerHTML=members.length?members.map(x=>
+   `<div class="member">
+    <span class="member-name">${H.esc(x.name||'이름 없음')}</span>
+    <span class="member-score">${fmt(x.amount)}점</span>
+   </div>`
+  ).join(''):'<div class="empty">관리 화면에서 팀원을 선택하세요</div>';
  };
-
  render(teamA,'A');
  render(teamB,'B');
 
  const lead=$('lead');
-
  if(scoreA===scoreB){
   lead.textContent='동점';
   lead.style.color='#fff';
  }else if(scoreA>scoreB){
-  lead.textContent=nameA+' '+fmt(diff)+'점 앞섬';
+  lead.textContent=nameA+' '+fmt(diff)+'점 차이';
   lead.style.color='#ff8994';
  }else{
-  lead.textContent=nameB+' '+fmt(diff)+'점 앞섬';
+  lead.textContent=nameB+' '+fmt(diff)+'점 차이';
   lead.style.color='#83b8ff';
  }
 }
 
 async function init(){
  H.askKey();
-
- try{
-  draw(await H.api('/api/state'));
- }catch(error){
-  $('lead').textContent='연결 확인 필요';
- }
-
+ try{draw(await H.api('/api/state'));}
+ catch(error){$('lead').textContent='연결 확인 필요';}
  H.connect(draw);
 }
-
 init();
 })();
 </script>
