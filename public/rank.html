@@ -62,6 +62,21 @@ function fmt(n){
  return H.money(Number(n)||0);
 }
 
+function goalDisplay(current,goal,column){
+ const target=Number(goal?.target);
+ if(!goal||goal.target===undefined||goal.target===''||!Number.isFinite(target))return null;
+ const value=Number(current);
+ if(!Number.isFinite(value))return null;
+ const remaining=target-value;
+ const mode=column.goalMode||'remaining';
+ const doneText=column.goalDoneText||'달성';
+ if(mode==='remaining0')return fmt(Math.max(0,remaining));
+ if(mode==='progress')return (target===0?(value>=0?100:0):Math.max(0,Math.min(100,value/target*100))).toFixed(1)+'%';
+ if(mode==='pair')return fmt(value)+' / '+fmt(target);
+ if(mode==='overage')return value>=target?fmt(value-target):fmt(remaining);
+ return value>=target?doneText+(value>target?' (+'+fmt(value-target)+')':''):fmt(remaining);
+}
+
 function safeAlign(value){
  return ['left','center','right'].includes(value)?value:'center';
 }
@@ -178,13 +193,16 @@ function render(s){
 
    let cells=cols.map(c=>{
     let customValue=(set.rankPin?.values||{})[b.id]?.[c.id];
-
-    let v=
+    let rawValue=
      c.field==='rank'?rank:
      c.field==='name'?b.name:
-     c.field==='amount'?fmt(b.amount):
+     c.field==='amount'?Number(b.amount)||0:
      c.field==='blank'?(customValue??''):
      (customValue??b[c.field]??'');
+
+    const goal=(set.rankPin?.goals||{})[b.id]?.[c.id];
+    const goalValue=goalDisplay(rawValue,goal,c);
+    let v=goalValue!==null?goalValue:(c.field==='amount'?fmt(rawValue):rawValue);
 
     return `
      <td style="

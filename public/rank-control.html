@@ -223,19 +223,33 @@ function drawPinManager(){
   ?sorted.map(b=>{
    const v=Number(positions[b.id])||0;
 
+   const goals=cfg.goals||{};
    const fields=layout.columns.map(c=>{
-    if(['rank','name','amount'].includes(c.field))return '';
+    if(['rank','name'].includes(c.field))return '';
 
-    const x=values[b.id]?.[c.id]??'';
+    const isAmount=c.field==='amount';
+    const x=isAmount?(Number(b.amount)||0):(values[b.id]?.[c.id]??'');
+    const goal=goals[b.id]?.[c.id]||{};
 
     return `
-     <label>${esc(c.label)} 값
-      <input type="number" step="any"
-       data-pin-value="${esc(b.id)}"
-       data-col-id="${esc(c.id)}"
-       value="${esc(x)}"
-       placeholder="숫자 입력">
-     </label>`;
+     <div class="item" style="padding:9px">
+      <b>${esc(c.label)}</b>
+      ${isAmount
+       ?`<small class="muted">현재값: ${H.money(x)}</small>`
+       :`<label>현재값
+          <input type="number" step="any"
+           data-pin-value="${esc(b.id)}"
+           data-col-id="${esc(c.id)}"
+           value="${esc(x)}" placeholder="숫자 입력">
+         </label>`}
+      <label>목표값
+       <input type="number" step="any"
+        data-goal-value="${esc(b.id)}"
+        data-col-id="${esc(c.id)}"
+        value="${goal.target===undefined?'':esc(goal.target)}"
+        placeholder="목표 미설정">
+      </label>
+     </div>`;
    }).join('');
 
    return `
@@ -244,7 +258,7 @@ function drawPinManager(){
       <strong>${esc(b.name||'이름 없음')}</strong>
       <small>현재 점수 ${H.money(b.amount||0)}점</small>
       <div class="grid2" style="margin-top:8px">
-       ${fields||'<small class="muted">추가 숫자 열이 없습니다.</small>'}
+       ${fields||'<small class="muted">목표값을 설정할 숫자 열이 없습니다.</small>'}
       </div>
      </div>
      <label>고정할 순번
@@ -328,6 +342,18 @@ function drawCols(){
       <option value="center" ${c.align==='center'?'selected':''}>가운데 정렬</option>
       <option value="right" ${c.align==='right'?'selected':''}>오른쪽 정렬</option>
      </select>
+    </label>
+    <label>목표값 표시 방식
+     <select data-col="${i}" data-key="goalMode">
+      <option value="remaining" ${(c.goalMode||'remaining')==='remaining'?'selected':''}>목표까지 남은 수치</option>
+      <option value="remaining0" ${c.goalMode==='remaining0'?'selected':''}>남은 수치 (달성 시 0)</option>
+      <option value="progress" ${c.goalMode==='progress'?'selected':''}>달성률 (%)</option>
+      <option value="pair" ${c.goalMode==='pair'?'selected':''}>현재값 / 목표값</option>
+      <option value="overage" ${c.goalMode==='overage'?'selected':''}>초과 달성 수치</option>
+     </select>
+    </label>
+    <label>목표 달성 시 문구
+     <input data-col="${i}" data-key="goalDoneText" value="${esc(c.goalDoneText||'달성')}" placeholder="달성">
     </label>
    </div>
 
@@ -631,6 +657,28 @@ $('pinStreamerList').addEventListener('input',e=>{
   e.target.value===''?'':Number(e.target.value);
 
  drawRows();
+ sendPreviewDraft();
+});
+
+$('pinStreamerList').addEventListener('input',e=>{
+ const id=e.target.dataset.goalValue;
+ const col=e.target.dataset.colId;
+ if(!id||!col)return;
+
+ state.settings=state.settings||{};
+ state.settings.rankPin=state.settings.rankPin||{};
+ state.settings.rankPin.goals=state.settings.rankPin.goals||{};
+ state.settings.rankPin.goals[id]=state.settings.rankPin.goals[id]||{};
+
+ const raw=e.target.value;
+ if(raw===''){
+  delete state.settings.rankPin.goals[id][col];
+ }else{
+  state.settings.rankPin.goals[id][col]={
+   ...(state.settings.rankPin.goals[id][col]||{}),
+   target:Number(raw)
+  };
+ }
  sendPreviewDraft();
 });
 
