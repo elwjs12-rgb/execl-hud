@@ -150,6 +150,7 @@ body.embedded-mode #embeddedView { width:100%; }
   <a href="#remote" data-view="remote">현황관리</a>
   <a href="#rank-control" data-view="rank-control">순위표 관리</a>
   <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 관리</a>
+  <a href="#sig-limit" data-view="sig-limit">시그 금액 제한</a>
   <a href="#battle-control" data-view="battle-control">대결 관리</a>
   <a href="#supporter-rank-control" data-view="supporter-rank-control">후원순위 관리</a>
   <a href="/site-admin.html" target="_blank" rel="noopener">사이트 관리</a>
@@ -461,7 +462,6 @@ body.embedded-mode #embeddedView { width:100%; }
 </main>
 
 <script src="/common.js"></script>
-<script src="/sig-limit-control.js"></script>
 
 <script>
 const H=HUD;
@@ -732,7 +732,6 @@ function loadSettings(){
 
 /* 화면 갱신 */
 function refresh(s){
-  document.dispatchEvent(new CustomEvent("hud-state", { detail: s }));
   state=s;
   drawBjs();
   drawRankBjs();
@@ -1331,6 +1330,7 @@ H.$("#sigList").onclick=async e=>{
   const frame=document.getElementById('viewFrame');
 
   const pages={
+    'sig-limit':'/sig-limit-control.html',
     remote:'/remote.html',
     'rank-control':'/rank-control.html',
     'sig-hunter-control':'/sig-hunter-control.html',

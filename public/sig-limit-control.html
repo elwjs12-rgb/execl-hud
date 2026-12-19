@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>시그 금액 제한 관리</title>
+<script>if (window.self !== window.top) document.documentElement.classList.add('embedded-child');</script>
+<link rel="stylesheet" href="/base.css">
+<style>
+html.embedded-child .topbar { display:none !important; }
+html.embedded-child body { padding-top:0 !important; }
+html.embedded-child .app { max-width:none !important; width:100% !important; margin:0 !important; }
+</style>
+</head>
+<body>
+<main class="app">
+<header class="topbar"><div class="brand"><div class="brand-mark">E</div><div><h1>시그 금액 제한</h1><p>방송 송출 제한 관리</p></div></div></header>
+</main>
+<script src="/common.js"></script>
+<script src="/sig-limit-control.js"></script>
+<script>
+function applyLimitState(state) {
+  document.dispatchEvent(new CustomEvent('hud-state', { detail: state }));
+}
+HUD.askKey();
+HUD.api('/api/state').then(applyLimitState).catch(error => HUD.toast(error.message, true));
+HUD.connect(applyLimitState);
+</script>
+</body>
+</html>
