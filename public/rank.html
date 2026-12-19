@@ -76,7 +76,7 @@ function goalDisplay(current,goalTarget,column){
  const remaining=target-value;
  const mode=column.goalMode||'remaining';
  const doneText=column.goalDoneText||'달성';
- if(mode==='remaining0')return fmt(Math.max(0,remaining));
+ if(mode==='remaining0')return remaining===0?'0':remaining<0?'+'+fmt(-remaining):fmt(-remaining);
  if(mode==='progress')return (target===0?(value>=0?100:0):Math.max(0,Math.min(100,value/target*100))).toFixed(1)+'%';
  if(mode==='pair')return fmt(value)+' / '+fmt(target);
  if(mode==='overage')return value>=target?fmt(value-target):fmt(remaining);
