@@ -45,6 +45,8 @@
 const H=HUD;
 
 let previous=new Map();
+const scorePopStarted=new Map();
+const scorePopDuration=420;
 let first=true;
 let latestState=null;
 let previewDraft=null;
@@ -254,7 +256,7 @@ function render(s){
       width:${Number(c.width)||160}px !important;
       height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px;
       text-align:${safeAlign(style.align||c.align)} !important;
-     ">${H.esc(v)}</td>`;
+     ">${c.field==='amount'?`<span class="score-value">${H.esc(v)}</span>`:H.esc(v)}</td>`;
    }).join('');
 
    body+=`
@@ -314,16 +316,15 @@ function render(s){
    let prev=previous.get(row.dataset.id);
 
    if(b&&prev!==undefined&&Number(prev)!==Number(b.amount)){
-    let target=row.querySelector('.score-cell');
-
-    if(target){
-     target.classList.add('score-pop');
-
-     setTimeout(()=>{
-      target.classList.remove('score-pop');
-     },800);
-    }
+    scorePopStarted.set(row.dataset.id,performance.now());
    }
+   const started=scorePopStarted.get(row.dataset.id);
+   const elapsed=started===undefined?scorePopDuration:performance.now()-started;
+   const target=row.querySelector('.score-value');
+   if(target&&elapsed<scorePopDuration){
+    target.style.setProperty('--score-pop-delay',(-elapsed)+'ms');
+    target.classList.add('score-value-pop');
+   }else scorePopStarted.delete(row.dataset.id);
   }
  }
 
