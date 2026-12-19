@@ -74,6 +74,22 @@ body{display:grid;place-items:center}
 }
 .lead-label{color:#c9b98f;font-weight:700;letter-spacing:.04em}
 .lead{color:#ffd36a;text-shadow:0 1px 3px #000,0 0 12px #e7a52e55}
+
+/* OBS 원본 크기 기준. 중앙 공간과 글자 크기는 이 값으로 조절합니다. */
+:root{--board-width:1800px;--middle-width:800px;--member-size:38px}
+body{display:block}
+.stage{width:var(--board-width);height:auto;max-height:none;max-width:none;grid-template-rows:auto auto;border-radius:14px}
+.side-total{padding:12px 24px;gap:16px}
+.team-name{font-size:30px}
+.total{font-size:60px}
+.match-body{grid-template-columns:minmax(0,1fr) var(--middle-width) minmax(0,1fr);padding:12px;gap:16px}
+.members{height:auto;display:grid;grid-auto-rows:minmax(54px,auto)}
+.member{font-size:var(--member-size);padding:4px 10px;gap:14px;line-height:1.15}
+.member-name,.member-score{font-size:inherit}
+.member-score{font-size:.94em}
+.lead-label{font-size:28px}
+.lead{font-size:92px}
+.empty{font-size:24px}
 </style>
 </head>
 <body>
@@ -119,16 +135,14 @@ function fitMembers(){
  measure.font='800 100px "Pretendard Variable", "Malgun Gothic", sans-serif';
  for(const box of [$('teamAMembers'),$('teamBMembers')]){
   const rows=[...box.querySelectorAll('.member')];
-  if(!rows.length||!box.clientWidth||!box.clientHeight)continue;
-  let widest=1;
+  if(!rows.length||!box.clientWidth)continue;
   for(const row of rows){
    const name=row.querySelector('.member-name').textContent;
    const score=row.querySelector('.member-score').textContent;
-   widest=Math.max(widest,(measure.measureText(name).width+measure.measureText(score).width*.94)/100+1.2);
+   const width=(measure.measureText(name).width+measure.measureText(score).width*.94)/100;
+   const size=Math.min(38,Math.max(16,(box.clientWidth-38)/Math.max(1,width)));
+   row.style.fontSize=size+'px';
   }
-  const font=Math.max(1,Math.min(box.clientWidth/widest,box.clientHeight/rows.length/1.18,window.innerWidth*.047));
-  box.style.gridTemplateRows='repeat('+rows.length+',minmax(0,1fr))';
-  box.style.setProperty('--member-font',font+'px');
  }
 }
 function fitLayout(){fitLead();fitMembers();}
