@@ -211,34 +211,6 @@ body.embedded-mode #embeddedView { width:100%; }
         </tr>
       </thead>
       <tbody id="bjRows">
-        <tr><td colspan="3" class="empty">불러오는 중...</td></tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<!-- 현재 순위표 -->
-<div class="panel full">
-  <div class="panel-head">
-    <h2>현재 순위표 스트리머</h2>
-    <span class="pill" id="rankCount">0명</span>
-  </div>
-
-  <p class="hint">
-    이 목록에 있는 스트리머만 방송 순위표와 후원 대상에 표시됩니다.
-    전체 보관함에서 삭제하지 않는 한 스트리머 정보는 유지됩니다.
-  </p>
-
-  <div class="table-wrap" style="margin-top:12px">
-    <table>
-      <thead>
-        <tr>
-          <th>스트리머</th>
-          <th style="text-align:right">점수</th>
-          <th>상태</th>
-        </tr>
-      </thead>
-      <tbody id="rankRows">
         <tr><td colspan="4" class="empty">불러오는 중...</td></tr>
       </tbody>
     </table>
@@ -464,24 +436,6 @@ function previewLogoSettings(){
   H.$("#logoImageSettings").hidden=mode!=="image";
 }
 
-/* 순위표 정렬: 고정 위치와 자동 정렬은 순위표 관리 패널에서 설정 */
-function sorted(){
-  const a=[...(state.bjs||[])];
-  const settings=state.settings||{};
-  const order=Array.isArray(settings.rankPinOrder)?settings.rankPinOrder:[];
-  const field=settings.rankSortField||'amount';
-  const direction=settings.rankSortDirection==='asc'?1:-1;
-  const pinned=order.map(id=>a.find(x=>String(x.id)===String(id))).filter(Boolean);
-  const pinnedIds=new Set(pinned.map(x=>String(x.id)));
-  const rest=a.filter(x=>!pinnedIds.has(String(x.id)));
-  rest.sort((x,y)=>{
-    const xv=x[field], yv=y[field];
-    if(typeof xv==='number'||typeof yv==='number') return ((Number(xv)||0)-(Number(yv)||0))*direction;
-    return String(xv??'').localeCompare(String(yv??''),'ko')*direction;
-  });
-  return [...pinned,...rest];
-}
-
 /* 전체 스트리머 보관함 */
 function drawBjs(){
   const roster=state.streamers||[];
@@ -512,23 +466,6 @@ function drawBjs(){
       </tr>
     `).join("")
     :'<tr><td colspan="4" class="empty">등록된 스트리머가 없습니다.</td></tr>';
-}
-
-/* 현재 순위표 */
-function drawRankBjs(){
-  const a=sorted();
-
-  H.$("#rankCount").textContent=a.length+"명";
-
-  H.$("#rankRows").innerHTML=a.length
-    ?a.map(b=>`
-      <tr>
-        <td>${H.esc(b.name)}</td>
-        <td class="num">${H.money(b.amount)}</td>
-        <td><span class="pill">순위표 표시 중</span></td>
-      </tr>
-    `).join("")
-    :'<tr><td colspan="3" class="empty">순위표에 등록된 스트리머가 없습니다.</td></tr>';
 }
 
 /* 프리셋 목록 */
@@ -654,7 +591,6 @@ function loadSettings(){
 function refresh(s){
   state=s;
   drawBjs();
-  drawRankBjs();
   drawSigs();
   drawPresets();
   loadSettings();
