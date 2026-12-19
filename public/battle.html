@@ -6,8 +6,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>팀 대결</title>
 <style>
+@font-face{
+ font-family:"Pretendard Variable";
+ src:url("./fonts/PretendardVariable.woff2") format("woff2");
+ font-style:normal;font-weight:45 920;font-display:swap;
+}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent!important;color:#fff;font-family:"Segoe UI","Malgun Gothic",sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent!important;color:#fff;font-family:"Pretendard Variable","Malgun Gothic",sans-serif}
 body{display:grid;place-items:center}
 .stage{width:100%;height:100%;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;border-radius:clamp(4px,.8vw,14px);background:rgba(14,17,23,.9);border:1px solid #ffffff35}
 .stage.off{display:none}
@@ -48,7 +53,7 @@ body{display:grid;place-items:center}
  background:linear-gradient(180deg,#477fff 0%,#2352d0 60%,#183994 100%);
 }
 .total,.member-score,.lead{
- font-family:"Segoe UI",Arial,"Malgun Gothic",sans-serif;
+ font-family:"Pretendard Variable","Malgun Gothic",sans-serif;
  font-weight:900;letter-spacing:-.035em;font-variant-numeric:tabular-nums;
 }
 .total{color:#fff;text-shadow:0 1px 2px #0009;line-height:1.1}
@@ -111,7 +116,7 @@ function fitLead(){
 const measure=document.createElement('canvas').getContext('2d');
 function fitMembers(){
  if(!measure)return;
- measure.font='800 100px "Segoe UI", "Malgun Gothic", sans-serif';
+ measure.font='800 100px "Pretendard Variable", "Malgun Gothic", sans-serif';
  for(const box of [$('teamAMembers'),$('teamBMembers')]){
   const rows=[...box.querySelectorAll('.member')];
   if(!rows.length||!box.clientWidth||!box.clientHeight)continue;
@@ -185,6 +190,7 @@ async function init(){
 init();
 
 window.addEventListener('resize',()=>requestAnimationFrame(fitLayout));
+document.fonts?.ready.then(()=>requestAnimationFrame(fitLayout));
 })();
 </script>
 </body>
