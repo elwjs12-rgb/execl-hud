@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ko">
 <head>
@@ -52,15 +51,19 @@ let previewDraft=null;
 
 const defaults=()=>({
  columns:[
-  {id:'rank',label:'순위',field:'rank',width:80,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#F1A83B',cellColor:'#241406'},
-  {id:'name',label:'스트리머',field:'name',width:250,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#A39488',cellColor:'#ffffff'},
-  {id:'amount',label:'점수',field:'amount',width:180,headerBg:'#17120d',headerColor:'#ffffff',cellBg:'#FEC665',cellColor:'#241406'}
+  {id:'rank',label:'순위',field:'rank',width:80,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#F1A83B',cellColor:'#241406',align:'center'},
+  {id:'name',label:'스트리머',field:'name',width:250,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#A39488',cellColor:'#ffffff',align:'center'},
+  {id:'amount',label:'점수',field:'amount',width:180,headerBg:'#17120d',headerColor:'#ffffff',cellBg:'#FEC665',cellColor:'#241406',align:'center'}
  ],
  rows:[{id:'data',type:'data'}]
 });
 
 function fmt(n){
  return H.money(Number(n)||0);
+}
+
+function safeAlign(value){
+ return ['left','center','right'].includes(value)?value:'center';
 }
 
 function formulaValue(f,list,all){
@@ -135,7 +138,7 @@ function render(s){
  ).join('');
 
  H.$('#rankHead').innerHTML=cols.map(c=>
-  `<th style="background:${c.headerBg||'#17120d'};color:${c.headerColor||'#fff'};width:${Number(c.width)||160}px !important">${H.esc(c.label||'')}</th>`
+  `<th style="background:${c.headerBg||'#17120d'};color:${c.headerColor||'#fff'};width:${Number(c.width)||160}px !important;text-align:${safeAlign(c.align)}">${H.esc(c.label||'')}</th>`
  ).join('');
 
  const all=[...(s.bjs||[])];
@@ -188,7 +191,8 @@ function render(s){
       background:${c.cellBg||'#A39488'} !important;
       color:${c.cellColor||'#fff'} !important;
       width:${Number(c.width)||160}px !important;
-      height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px
+      height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px;
+      text-align:${safeAlign(c.align)}
      ">${H.esc(v)}</td>`;
    }).join('');
 
@@ -201,6 +205,8 @@ function render(s){
   }else{
 
    // 숨긴 열이 있어도 원래 셀 번호를 사용
+   const rowAlign=['left','center','right'].includes(r.align)?r.align:null;
+
    let cells=cols.map(c=>{
     let x=(r.cells||[])[c._sourceIndex]||{};
 
@@ -213,7 +219,8 @@ function render(s){
       background:${x.bg||c.cellBg||'#A39488'} !important;
       color:${x.color||c.cellColor||'#fff'} !important;
       width:${Number(c.width)||160}px !important;
-      height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px
+      height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px;
+      text-align:${rowAlign||safeAlign(c.align)}
      ">${H.esc(v)}</td>`;
    }).join('');
 
