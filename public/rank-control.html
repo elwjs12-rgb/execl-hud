@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ko">
 <head>
@@ -118,9 +117,9 @@ const esc=v=>H.esc(String(v??''));
 
 const defaults=()=>({
  columns:[
-  {id:'rank',label:'순위',field:'rank',width:80,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#F1A83B',cellColor:'#241406'},
-  {id:'name',label:'스트리머',field:'name',width:250,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#A39488',cellColor:'#ffffff'},
-  {id:'amount',label:'점수',field:'amount',width:180,headerBg:'#17120d',headerColor:'#ffffff',cellBg:'#FEC665',cellColor:'#241406'}
+  {id:'rank',label:'순위',field:'rank',width:80,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#F1A83B',cellColor:'#241406',align:'center'},
+  {id:'name',label:'스트리머',field:'name',width:250,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#A39488',cellColor:'#ffffff',align:'center'},
+  {id:'amount',label:'점수',field:'amount',width:180,headerBg:'#17120d',headerColor:'#ffffff',cellBg:'#FEC665',cellColor:'#241406',align:'center'}
  ],
  rows:[{id:'data',type:'data'}]
 });
@@ -150,6 +149,7 @@ function normalize(){
    headerColor:c.headerColor||'#ffffff',
    cellBg:c.cellBg||'#A39488',
    cellColor:c.cellColor||'#ffffff',
+   align:['left','center','right'].includes(c.align)?c.align:'center',
    hidden:!!c.hidden
   })),
   rows:(Array.isArray(l.rows)&&l.rows.length?l.rows:[{id:'data',type:'data'}]).map(r=>{
@@ -162,6 +162,7 @@ function normalize(){
     ...r,
     id:r.id||crypto.randomUUID(),
     cells:Array.isArray(r.cells)?r.cells:[],
+    align:['left','center','right'].includes(r.align)?r.align:'',
     hidden:!!r.hidden,
     position:Number.isFinite(Number(r.position))
      ?Number(r.position)
@@ -320,6 +321,13 @@ function drawCols(){
       <option value="blank" ${c.field==='blank'?'selected':''}>비워두기</option>
      </select>
     </label>
+    <label>텍스트 정렬
+     <select data-col="${i}" data-key="align">
+      <option value="left" ${c.align==='left'?'selected':''}>왼쪽 정렬</option>
+      <option value="center" ${c.align==='center'?'selected':''}>가운데 정렬</option>
+      <option value="right" ${c.align==='right'?'selected':''}>오른쪽 정렬</option>
+     </select>
+    </label>
    </div>
 
    <div class="grid2">
@@ -363,9 +371,19 @@ function drawRows(){
       </div>
      </div>
 
-     <label>행 이름
-      <input data-row="${i}" data-key="label" value="${esc(r.label||'사용자 행')}">
-     </label>
+     <div class="grid2">
+      <label>행 이름
+       <input data-row="${i}" data-key="label" value="${esc(r.label||'사용자 행')}">
+      </label>
+      <label>행 전체 텍스트 정렬
+       <select data-row="${i}" data-key="align">
+        <option value="" ${!r.align?'selected':''}>열 설정 따르기</option>
+        <option value="left" ${r.align==='left'?'selected':''}>왼쪽 정렬</option>
+        <option value="center" ${r.align==='center'?'selected':''}>가운데 정렬</option>
+        <option value="right" ${r.align==='right'?'selected':''}>오른쪽 정렬</option>
+       </select>
+      </label>
+     </div>
 
      <div class="cell-grid">
       ${layout.columns.map((c,j)=>{
@@ -433,7 +451,9 @@ $('columns').addEventListener('input',e=>{
 
 $('rows').addEventListener('input',e=>{
  if(e.target.dataset.row!==undefined){
-  layout.rows[+e.target.dataset.row].label=e.target.value;
+  const r=layout.rows[+e.target.dataset.row];
+  const key=e.target.dataset.key||'label';
+  r[key]=e.target.value;
   sendPreviewDraft();
   return;
  }
@@ -562,6 +582,7 @@ $('addCol').onclick=()=>{
   headerColor:'#ffffff',
   cellBg:'#A39488',
   cellColor:'#ffffff',
+  align:'center',
   hidden:false
  });
 
@@ -575,6 +596,7 @@ $('addRow').onclick=()=>{
   label:'사용자 행',
   position:getStreamerList().length,
   hidden:false,
+  align:'',
   cells:layout.columns.map(()=>({text:'',formula:''}))
  };
 
