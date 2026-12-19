@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>방송 통계</title><link rel="stylesheet" href="/base.css">
+<script>if(window.self!==window.top)document.documentElement.classList.add('embedded-child');</script>
+<style>
+html.embedded-child body{padding:0!important} .stats-app{max-width:1200px;margin:0 auto;padding:16px;color:#eef2fa}
+.stats-head,.stats-grid,.stat-card{display:grid;gap:14px}.stats-head{grid-template-columns:1fr auto;align-items:center;margin-bottom:16px}
+.stats-head h1{margin:0;font-size:clamp(24px,4vw,38px)}.muted{color:#aeb9cd;font-size:13px;line-height:1.5}
+.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}.stat-card{background:#171d2a;border:1px solid #344056;border-radius:15px;padding:18px;min-width:0;align-content:start}
+.hero{grid-column:1/-1;background:linear-gradient(115deg,#252b3d,#171d2a);border-color:#635237}.big{font-size:clamp(30px,6vw,66px);font-weight:900;color:#ffd078;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat-card h2{margin:0;font-size:19px}.stat-card p{margin:0}.wide{grid-column:1/-1}.metric-list{display:grid;gap:7px}
+.metric{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px;background:#222b3c;border-radius:8px}
+.metric .num{color:#f6c56b;font-weight:800}.metric strong{overflow-wrap:anywhere}.metric .value{font-weight:800;color:#f8d18a;font-variant-numeric:tabular-nums;text-align:right}
+.chart{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:4px;height:180px;align-items:end;border-bottom:1px solid #526077;padding-top:12px}
+.bar-slot{height:100%;display:flex;align-items:end;justify-content:center;min-width:0}.bar{width:100%;max-width:30px;min-height:2px;background:linear-gradient(#ffce79,#d88d35);border-radius:4px 4px 0 0}
+.axis{display:flex;justify-content:space-between;color:#aeb9cd;font-size:11px}.empty{color:#aeb9cd;padding:10px}.reset{white-space:nowrap}
+@media(max-width:640px){.stats-grid{grid-template-columns:1fr}.stat-card{padding:12px}.stats-head{grid-template-columns:1fr}.chart{gap:2px}}
+</style></head><body>
+<main class="stats-app">
+ <header class="stats-head"><div><h1>방송 통계</h1><p class="muted" id="period">집계 불러오는 중</p></div><button class="secondary reset" id="reset">통계 초기화</button></header>
+ <div class="stats-grid">
+  <section class="stat-card hero"><span class="muted">오늘 총 후원액</span><div class="big" id="total">—</div><p class="muted" id="count"></p></section>
+  <section class="stat-card"><h2>스트리머별 받은 점수</h2><div class="metric-list" id="people"></div></section>
+  <section class="stat-card"><h2>많이 팔린 시그</h2><p class="muted">판매 횟수 기준</p><div class="metric-list" id="sigs"></div></section>
+  <section class="stat-card wide"><h2>시간대별 후원 추이</h2><p class="muted">한국 시간 기준 · 막대에 마우스를 올리면 금액을 볼 수 있어</p><div class="chart" id="chart" role="img" aria-label="시간대별 후원액"></div><div class="axis"><span>00시</span><span>06시</span><span>12시</span><span>18시</span><span>23시</span></div></section>
+ </div><p class="muted" id="status" role="status"></p>
+</main>
+<script src="/common.js"></script><script>
+const $=s=>document.querySelector(s), money=n=>HUD.money(n)+'점';
+const dateFormat=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function list(el,items,value){
+ el.innerHTML=items.length?items.map((x,i)=>`<div class="metric"><span class="num">${i+1}</span><strong>${HUD.esc(x.name)}</strong><span class="value">${HUD.esc(value(x))}</span></div>`).join(''):'<div class="empty">집계된 기록이 없어.</div>';
+}
+function draw(s){
+ $('#period').textContent=s.day+' · 집계 시작 '+dateFormat.format(new Date(s.startedAt))+' (한국 시간)';
+ $('#total').textContent=money(s.total);$('#count').textContent='후원 '+HUD.money(s.count)+'건';
+ list($('#people'),s.people,x=>money(x.amount));list($('#sigs'),s.sigs,x=>HUD.money(x.count)+'회');
+ const max=Math.max(1,...s.hours.map(x=>x.amount));
+ $('#chart').innerHTML=s.hours.map(x=>`<div class="bar-slot" title="${x.hour}시 · ${money(x.amount)} · ${x.count}건"><div class="bar" style="height:${x.amount/max*100}%"></div></div>`).join('');
+ $('#status').textContent=s.imported?'최초 집계는 기존 HUD에 남아 있는 오늘 기록을 포함해. 보관되지 않은 과거 기록은 포함되지 않을 수 있어.':'초기화 이후의 기록은 별도로 집계돼. 날짜가 바뀌면 새로 집계해.';
+}
+let loading=false,again=false,timer;
+async function refresh(){
+ if(loading){again=true;return;} loading=true;
+ try{draw(await HUD.api('/api/broadcast-stats'));}catch(e){$('#status').textContent=e.message;}
+ finally{loading=false;if(again){again=false;refresh();}}
+}
+$('#reset').onclick=async()=>{
+ if(!confirm('방송 통계만 초기화할까? 이후 후원부터 새로 집계해.'))return;
+ $('#reset').disabled=true;
+ try{const r=await HUD.api('/api/broadcast-stats/reset',{method:'POST',body:'{}'});draw(r.stats);}
+ catch(e){$('#status').textContent=e.message;}finally{$('#reset').disabled=false;}
+};
+HUD.askKey();refresh();HUD.connect(()=>{clearTimeout(timer);timer=setTimeout(refresh,200);});
+setInterval(refresh,60000);
+</script></body></html>

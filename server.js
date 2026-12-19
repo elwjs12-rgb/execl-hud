@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
+const broadcastStats = require('./broadcast-stats');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -47,6 +48,7 @@ const initial = () => ({
   paused: false,
   sigLimit: { enabled: false, manwon: 1, declaredAt: null, declarationId: null },
   sigLimitPending: [],
+  broadcastStats: null,
   history: [],
   siteConfig: {
     name: '시그 후원',
@@ -305,7 +307,7 @@ const send = (ws, obj) => {
 const broadcast = obj => wss.clients.forEach(ws => send(ws, obj));
 
 function clientState() {
-  const { siteUsers, ...safe } = state;
+  const { siteUsers, broadcastStats: statsData, ...safe } = state;
   return safe;
 }
 const push = () => {
@@ -1021,8 +1023,21 @@ app.put('/api/sig-limit', (req, res) => {
   res.json({ ok: true, sigLimit: state.sigLimit });
 });
 
+app.get('/api/broadcast-stats', (req, res) => {
+  const previous = state.broadcastStats;
+  const result = broadcastStats.summary(state);
+  if (previous !== state.broadcastStats) push();
+  res.json(result);
+});
+app.post('/api/broadcast-stats/reset', (req, res) => {
+  broadcastStats.reset(state);
+  push();
+  res.json({ ok: true, stats: broadcastStats.summary(state) });
+});
+
 // 새 시그의 송출 여부만 결정합니다. 점수와 후원 기록은 별도로 유지합니다.
 function deliverDonation(event, sig) {
+  broadcastStats.record(state, event, sig);
   const limit = state.sigLimit;
   if (sig && limit?.enabled && Number(event.amount) <= limit.manwon * 10000) {
     event.sigLimitAfterDeclaration = true;
@@ -1762,6 +1777,7 @@ app.post('/api/event/:id/update', (req, res) => {
   if (people.some(x => !x)) return res.status(400).json({ error: '선택한 스트리머를 찾을 수 없습니다.' });
   try {
     setEventScoreParticipants(event, ids);
+    broadcastStats.update(state, event);
     const custom = String(req.body?.customMessage ?? '').trim().slice(0, 180);
     event.message = composeDonationMessage(event.targetName, custom);
     const alert = state.alerts.find(x => x.id === eventId);

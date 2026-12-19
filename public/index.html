@@ -162,6 +162,7 @@ body.embedded-mode #embeddedView { width:100%; }
   <a href="/sig-limit.html" target="_blank" rel="noopener">시그제한</a>
   <a href="/sig-hunter.html" target="_blank" rel="noopener">시그헌터</a>
   <a href="/battle.html" target="_blank" rel="noopener">대결</a>
+  <a href="#broadcast-stats" data-view="broadcast-stats">방송 통계</a>
   <a href="/support.html" target="_blank" rel="noopener">후원 사이트</a>
 </nav>
 
@@ -1355,6 +1356,7 @@ H.$("#sigList").onclick=async e=>{
   const frame=document.getElementById('viewFrame');
 
   const pages={
+    'broadcast-stats':'/broadcast-stats.html',
     'sig-limit':'/sig-limit-control.html',
     remote:'/remote.html',
     'rank-control':'/rank-control.html',
