@@ -223,13 +223,13 @@ function drawPinManager(){
   ?sorted.map(b=>{
    const v=Number(positions[b.id])||0;
 
-   const goals=cfg.goals||{};
+   const goalTargets=cfg.goalTargets||{};
    const fields=layout.columns.map(c=>{
     if(['rank','name'].includes(c.field))return '';
 
     const isAmount=c.field==='amount';
     const x=isAmount?(Number(b.amount)||0):(values[b.id]?.[c.id]??'');
-    const goal=goals[b.id]?.[c.id]||{};
+    const goalTarget=goalTargets[b.id]?.[c.id];
 
     return `
      <div class="item" style="padding:9px">
@@ -246,7 +246,7 @@ function drawPinManager(){
        <input type="number" step="any"
         data-goal-value="${esc(b.id)}"
         data-col-id="${esc(c.id)}"
-        value="${goal.target===undefined?'':esc(goal.target)}"
+        value="${goalTarget===undefined?'':esc(goalTarget)}"
         placeholder="목표 미설정">
       </label>
      </div>`;
@@ -667,17 +667,24 @@ $('pinStreamerList').addEventListener('input',e=>{
 
  state.settings=state.settings||{};
  state.settings.rankPin=state.settings.rankPin||{};
- state.settings.rankPin.goals=state.settings.rankPin.goals||{};
- state.settings.rankPin.goals[id]=state.settings.rankPin.goals[id]||{};
+ state.settings.rankPin.goalTargets=state.settings.rankPin.goalTargets||{};
+ state.settings.rankPin.goalTargets[id]=state.settings.rankPin.goalTargets[id]||{};
 
- const raw=e.target.value;
+ const raw=String(e.target.value??'').trim();
  if(raw===''){
-  delete state.settings.rankPin.goals[id][col];
+  delete state.settings.rankPin.goalTargets[id][col];
+  if(!Object.keys(state.settings.rankPin.goalTargets[id]).length){
+   delete state.settings.rankPin.goalTargets[id];
+  }
  }else{
-  state.settings.rankPin.goals[id][col]={
-   ...(state.settings.rankPin.goals[id][col]||{}),
-   target:Number(raw)
-  };
+  const target=Number(raw);
+  if(!Number.isFinite(target)){
+   e.target.setCustomValidity('목표값은 유효한 숫자로 입력해 주세요.');
+   e.target.reportValidity();
+   return;
+  }
+  e.target.setCustomValidity('');
+  state.settings.rankPin.goalTargets[id][col]=target;
  }
  sendPreviewDraft();
 });

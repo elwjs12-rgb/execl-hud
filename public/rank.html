@@ -62,9 +62,11 @@ function fmt(n){
  return H.money(Number(n)||0);
 }
 
-function goalDisplay(current,goal,column){
- const target=Number(goal?.target);
- if(!goal||goal.target===undefined||goal.target===''||!Number.isFinite(target))return null;
+function goalDisplay(current,goalTarget,column){
+ // 목표값은 현재값과 별도 저장된 숫자만 사용한다. 현재값으로 대체하지 않는다.
+ if(goalTarget===undefined||goalTarget===null||goalTarget==='')return null;
+ const target=Number(goalTarget);
+ if(!Number.isFinite(target))return null;
  const value=Number(current);
  if(!Number.isFinite(value))return null;
  const remaining=target-value;
@@ -200,8 +202,8 @@ function render(s){
      c.field==='blank'?(customValue??''):
      (customValue??b[c.field]??'');
 
-    const goal=(set.rankPin?.goals||{})[b.id]?.[c.id];
-    const goalValue=goalDisplay(rawValue,goal,c);
+    const goalTarget=(set.rankPin?.goalTargets||{})[b.id]?.[c.id];
+    const goalValue=goalDisplay(rawValue,goalTarget,c);
     let v=goalValue!==null?goalValue:(c.field==='amount'?fmt(rawValue):rawValue);
 
     return `
