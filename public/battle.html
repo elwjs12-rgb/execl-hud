@@ -152,6 +152,46 @@ body{display:grid;place-items:center}
  .lead-label{font-size:12px;letter-spacing:0}
  .lead{font-size:clamp(18px,4vw,28px)}
 }
+
+/* Compact OBS layout: give both teams the full width below the score gap. */
+.stage{
+ width:100%;height:auto;max-height:100%;min-height:0;max-width:none;
+ padding:clamp(5px,1vw,18px);gap:clamp(5px,1vw,18px);
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ grid-template-rows:auto minmax(0,auto);
+}
+.middle{grid-column:1 / -1;grid-row:1}
+.lead-card{
+ display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,36px);
+ padding:clamp(4px,.7vw,14px) clamp(8px,2vw,36px);border-radius:clamp(8px,1.2vw,22px);
+}
+.lead-label{font-size:clamp(13px,3vw,58px);white-space:nowrap}
+.lead{width:auto;max-width:72%;padding:0;font-size:clamp(23px,5.6vw,108px);line-height:1.05}
+.team{
+ grid-row:2;padding:clamp(6px,1.4vw,26px);gap:clamp(5px,1vw,18px);
+ border-radius:clamp(8px,1.3vw,24px);
+ background:linear-gradient(145deg,rgba(24,20,29,.94),rgba(9,12,20,.88));
+}
+.team.blue{background:linear-gradient(145deg,rgba(15,26,43,.94),rgba(9,12,20,.88))}
+.team-head{padding-bottom:clamp(3px,.6vw,12px);gap:4px}
+.team-name{font-size:clamp(17px,4vw,76px);line-height:1.08;letter-spacing:0}
+.team-label,.team-meta{display:none}
+.total{font-size:clamp(20px,4.8vw,92px);line-height:1.08;letter-spacing:-.045em}
+.unit{font-size:.42em}
+.members{gap:clamp(3px,.6vw,10px);max-height:58vh}
+.member{
+ display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+ padding:clamp(4px,.75vw,14px) clamp(5px,1vw,18px);
+ border-left-width:clamp(3px,.4vw,7px);
+ background:rgba(255,255,255,.09);
+}
+.member-name{
+ color:#fff;font-size:clamp(17px,4.1vw,80px);font-weight:900;
+ line-height:1.12;max-width:100%;overflow-wrap:anywhere;
+ white-space:normal;text-shadow:0 2px 4px #000;
+}
+.member-score{font-size:clamp(15px,3.3vw,64px);line-height:1.08;color:#ffe3a1}
+.empty{font-size:clamp(13px,2.5vw,48px);padding:4px}
 </style>
 </head>
 <body>
