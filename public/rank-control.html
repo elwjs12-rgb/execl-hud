@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ko">
 <head>
@@ -375,14 +376,6 @@ function drawRows(){
       <label>행 이름
        <input data-row="${i}" data-key="label" value="${esc(r.label||'사용자 행')}">
       </label>
-      <label>행 전체 텍스트 정렬
-       <select data-row="${i}" data-key="align">
-        <option value="" ${!r.align?'selected':''}>열 설정 따르기</option>
-        <option value="left" ${r.align==='left'?'selected':''}>왼쪽 정렬</option>
-        <option value="center" ${r.align==='center'?'selected':''}>가운데 정렬</option>
-        <option value="right" ${r.align==='right'?'selected':''}>오른쪽 정렬</option>
-       </select>
-      </label>
      </div>
 
      <div class="cell-grid">
@@ -409,6 +402,15 @@ function drawRows(){
 
          <label>글자색
           <input type="color" data-cell="${i}" data-index="${j}" data-key="color" value="${x.color||c.cellColor}">
+         </label>
+
+         <label>이 칸의 텍스트 정렬
+          <select data-cell="${i}" data-index="${j}" data-key="align">
+           <option value="" ${!x.align?'selected':''}>열 설정 따르기</option>
+           <option value="left" ${x.align==='left'?'selected':''}>왼쪽 정렬</option>
+           <option value="center" ${x.align==='center'?'selected':''}>가운데 정렬</option>
+           <option value="right" ${x.align==='right'?'selected':''}>오른쪽 정렬</option>
+          </select>
          </label>
         </div>`;
       }).join('')}
@@ -596,8 +598,7 @@ $('addRow').onclick=()=>{
   label:'사용자 행',
   position:getStreamerList().length,
   hidden:false,
-  align:'',
-  cells:layout.columns.map(()=>({text:'',formula:''}))
+  cells:layout.columns.map(()=>({text:'',formula:'',align:''}))
  };
 
  layout.rows.push(r);
