@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>실시간 순위표</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+.rank-shell{
+ box-sizing:border-box;
+ max-width:100%;
+ overflow:auto;
+}
+.rank-table{
+ table-layout:fixed;
+ margin:0;
+ border-collapse:collapse;
+}
+.rank-table th,.rank-table td{
+ box-sizing:border-box;
+ overflow:hidden;
+ overflow-wrap:anywhere;
+}
+.rank-table tbody tr.custom-rank-row td{
+ font-weight:900;
+}
+.rank-table .score-number{
+ display:inline-block;
+}
+</style>
+</head>
+<body class="display">
+<div class="rank-shell" id="rankShell">
+ <table class="rank-table" id="rankTable">
+  <colgroup id="rankCols"></colgroup>
+  <thead><tr id="rankHead"></tr></thead>
+  <tbody id="rankRows">
+   <tr><td>데이터 연결 중...</td></tr>
+  </tbody>
+ </table>
+</div>
+
+<script src="/common.js"></script>
+<script>
+const H=HUD;
+
+let previous=new Map();
+let first=true;
+let latestState=null;
+let previewDraft=null;
+
+const defaults=()=>({
+ columns:[
+  {id:'rank',label:'순위',field:'rank',width:80,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#F1A83B',cellColor:'#241406',align:'center'},
+  {id:'name',label:'스트리머',field:'name',width:250,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#A39488',cellColor:'#ffffff',align:'center'},
+  {id:'amount',label:'점수',field:'amount',width:180,headerBg:'#17120d',headerColor:'#ffffff',cellBg:'#FEC665',cellColor:'#241406',align:'center'}
+ ],
+ rows:[{id:'data',type:'data'}]
+});
+
+function fmt(n){
+ return H.money(Number(n)||0);
+}
+
+function goalDisplay(current,goalTarget,column){
+ // 목표값은 현재값과 별도 저장된 숫자만 사용한다. 현재값으로 대체하지 않는다.
+ // 빈 현재값을 Number('') === 0 으로 처리하면 목표값 전체가 '남은 수치'로 표시되므로 차단한다.
+ if(goalTarget===undefined||goalTarget===null||goalTarget==='')return null;
+ if(current===undefined||current===null||String(current).trim()==='')return null;
+ const target=Number(goalTarget);
+ if(!Number.isFinite(target))return null;
+ const value=Number(current);
+ if(!Number.isFinite(value))return null;
+ const remaining=target-value;
+ const mode=column.goalMode||'remaining';
+ const doneText=column.goalDoneText||'달성';
+ if(mode==='remaining0')return fmt(Math.max(0,remaining));
+ if(mode==='progress')return (target===0?(value>=0?100:0):Math.max(0,Math.min(100,value/target*100))).toFixed(1)+'%';
+ if(mode==='pair')return fmt(value)+' / '+fmt(target);
+ if(mode==='overage')return value>=target?fmt(value-target):fmt(remaining);
+ return value>=target?doneText+(value>target?' (+'+fmt(value-target)+')':''):fmt(remaining);
+}
+
+function safeAlign(value){
+ return ['left','center','right'].includes(value)?value:'center';
+}
+
+function formulaValue(f,list,all){
+ let m=String(f||'').trim().match(/^SUM\((.*)\)$/i);
+ if(!m)return '';
+
+ let arg=m[1].trim();
+
+ let source=arg==='*'
+  ?list
+  :arg.split(',').map(x=>
+   all.find(b=>String(b.id)===x.trim()||String(b.name)===x.trim())
+  ).filter(Boolean);
+
+ return fmt(source.reduce((a,b)=>a+(Number(b.amount)||0),0));
+}
+
+function getList(s){
+ const set=s.settings||{};
+
+ const lay=set.rankLayout&&Array.isArray(set.rankLayout.columns)&&set.rankLayout.columns.length
+  ?set.rankLayout
+  :defaults();
+
+ return H.rankList(s,lay,set.maxRows||15);
+}
+
+function render(s){
+ latestState=s;
+
+ if(previewDraft){
+  s={
+   ...s,
+   settings:{
+    ...(s.settings||{}),
+    ...previewDraft
+   }
+  };
+ }
+
+ const set=s.settings||{};
+ const base=defaults();
+
+ const lay=set.rankLayout&&Array.isArray(set.rankLayout.columns)&&set.rankLayout.columns.length
+  ?set.rankLayout
+  :base;
+
+ // 원래 열 번호를 보존한 뒤 숨겨진 열만 제외
+ const cols=(lay.columns||[])
+  .map((c,sourceIndex)=>({
+   ...c,
+   _sourceIndex:sourceIndex
+  }))
+  .filter(c=>!c.hidden);
+
+ document.title=set.title||'실시간 순위표';
+
+ const width=Math.max(300,Math.min(3000,Number(set.rankWidth)||900));
+
+ const shell=H.$('#rankShell');
+ const table=H.$('#rankTable');
+
+ shell.style.width=width+'px';
+ shell.style.maxWidth='100%';
+
+ table.style.width='max-content';
+ table.style.minWidth=width+'px';
+ table.style.height='auto';
+
+ H.$('#rankCols').innerHTML=cols.map(c=>
+  `<col style="width:${Math.max(30,Math.min(2000,Number(c.width)||160))}px">`
+ ).join('');
+
+ H.$('#rankHead').innerHTML=cols.map(c=>
+  `<th style="background:${c.headerBg||'#17120d'};color:${c.headerColor||'#fff'};width:${Number(c.width)||160}px !important;text-align:${safeAlign(c.align)}">${H.esc(c.label||'')}</th>`
+ ).join('');
+
+ const all=[...(s.bjs||[])];
+ const list=getList(s);
+
+ // 숨겨진 사용자 행은 방송 화면에서 제외
+ const custom=(lay.rows||[])
+  .filter(r=>r.type!=='data'&&!r.hidden)
+  .map((r,i)=>({
+   ...r,
+   _order:i,
+   _position:Math.max(0,Math.min(list.length,Number(r.position)||0))
+  }));
+
+ let sequence=[];
+
+ for(let pos=0;pos<=list.length;pos++){
+  sequence.push(...custom.filter(r=>r._position===pos));
+
+  if(pos<list.length){
+   sequence.push({
+    type:'streamer',
+    b:list[pos]
+   });
+  }
+ }
+
+ let rank=0;
+ let body='';
+
+ for(const r of sequence){
+
+  if(r.type==='streamer'){
+   const b=r.b;
+
+   rank++;
+
+   let cells=cols.map(c=>{
+    let customValue=(set.rankPin?.values||{})[b.id]?.[c.id];
+    let rawValue=
+     c.field==='rank'?rank:
+     c.field==='name'?b.name:
+     c.field==='amount'?Number(b.amount)||0:
+     c.field==='blank'?(customValue??''):
+     (customValue??b[c.field]??'');
+
+    const goalTarget=(set.rankPin?.goalTargets||{})[b.id]?.[c.id];
+    const goalValue=goalDisplay(rawValue,goalTarget,c);
+    let v=goalValue!==null?goalValue:(c.field==='amount'?fmt(rawValue):rawValue);
+
+    return `
+     <td style="
+      background:${c.cellBg||'#A39488'} !important;
+      color:${c.cellColor||'#fff'} !important;
+      width:${Number(c.width)||160}px !important;
+      height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px;
+      text-align:${safeAlign(c.align)}
+     ">${H.esc(v)}</td>`;
+   }).join('');
+
+   body+=`
+    <tr data-id="${H.esc(b.id)}"
+     class="rank-row rank-${rank<=3?rank:4} ${rank%3===0&&rank!==list.length?'rank-group-end':''}">
+     ${cells}
+    </tr>`;
+
+  }else{
+
+   // 숨긴 열이 있어도 원래 셀 번호를 사용
+   let cells=cols.map(c=>{
+    let x=(r.cells||[])[c._sourceIndex]||{};
+
+    let v=x.formula
+     ?formulaValue(x.formula,list,all)
+     :(x.text||'');
+
+    return `
+     <td style="
+      background:${x.bg||c.cellBg||'#A39488'} !important;
+      color:${x.color||c.cellColor||'#fff'} !important;
+      width:${Number(c.width)||160}px !important;
+      height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px;
+      text-align:${safeAlign(x.align||c.align)}
+     ">${H.esc(v)}</td>`;
+   }).join('');
+
+   body+=`
+    <tr class="custom-rank-row">
+     ${cells}
+    </tr>`;
+  }
+ }
+
+ if(!cols.length){
+  H.$('#rankCols').innerHTML='';
+  H.$('#rankHead').innerHTML='';
+
+  body=`
+   <tr>
+    <td class="rank-empty">표시할 열이 없습니다.</td>
+   </tr>`;
+
+ }else if(!body){
+  body=`
+   <tr>
+    <td colspan="${cols.length}" class="rank-empty">등록된 데이터가 없습니다.</td>
+   </tr>`;
+ }
+
+ H.$('#rankRows').innerHTML=body;
+
+ if(!first){
+  for(const row of H.$('#rankRows').querySelectorAll('tr[data-id]')){
+   let b=list.find(x=>x.id===row.dataset.id);
+   let prev=previous.get(row.dataset.id);
+
+   if(b&&prev!==undefined&&Number(prev)!==Number(b.amount)){
+    let target=row.querySelector('td:last-child');
+
+    if(target){
+     target.classList.add('score-pop');
+
+     setTimeout(()=>{
+      target.classList.remove('score-pop');
+     },800);
+    }
+   }
+  }
+ }
+
+ previous=new Map(list.map(b=>[b.id,b.amount]));
+ first=false;
+}
+
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin)return;
+ if(e.data?.type!=='rank-preview-draft'||!e.data.settings)return;
+
+ previewDraft=e.data.settings;
+
+ if(latestState){
+  render(latestState);
+ }
+});
+
+H.api('/api/state')
+ .then(render)
+ .catch(e=>{
+  H.$('#rankRows').innerHTML=`
+   <tr>
+    <td class="rank-empty">${H.esc(e.message)}</td>
+   </tr>`;
+ });
+
+H.connect(render);
+</script>
+</body>
+</html>
