@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ko">
 <head>
@@ -6,109 +7,226 @@
 <title>팀 대결</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080a10;color:#fff;font-family:Arial,"Noto Sans KR",sans-serif}
-body{display:grid;place-items:center}
-.stage{width:min(100vw,177.7778vh);height:min(100vh,56.25vw);position:relative;padding:3.1% 4%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:2.7%;background:radial-gradient(ellipse at 50% 45%,#1b2232 0%,#0c101a 57%,#07090f 100%);overflow:hidden}
-.stage:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,rgba(226,65,84,.09),transparent 43%,rgba(65,137,232,.09));pointer-events:none}
-.top{text-align:center;position:relative;min-width:0}
-.eyebrow{font-size:clamp(10px,1.05vw,18px);letter-spacing:.42em;color:#aab4c7;font-weight:800}
-.title{margin:.42em 0 0;font-size:clamp(25px,3.25vw,56px);font-weight:1000;letter-spacing:.055em;text-shadow:0 5px 25px #000;overflow-wrap:anywhere}
-.versus-grid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(76px,.25fr) minmax(0,1fr);gap:1.8%;align-items:stretch;min-height:0}
-.team{--edge:#d94b5c;--wash:rgba(160,37,54,.34);--glow:rgba(216,55,75,.10);--accent:#ff7b87;min-width:0;border:2px solid var(--edge);border-radius:22px;background:linear-gradient(145deg,var(--wash),rgba(13,17,27,.94) 48%);box-shadow:0 18px 60px rgba(0,0,0,.38),inset 0 0 45px var(--glow);padding:4.5% 5%;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:3.5%;overflow:hidden}
-.team.blue{--edge:#4d8fe8;--wash:rgba(35,83,153,.36);--glow:rgba(55,130,235,.12);--accent:#83b8ff}
-.team-name{font-size:clamp(16px,2.15vw,37px);font-weight:1000;letter-spacing:.035em;color:var(--accent);overflow-wrap:anywhere}
-.total{font-size:clamp(30px,4.8vw,82px);font-weight:1000;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums;text-shadow:0 4px 24px rgba(0,0,0,.5);white-space:nowrap}
-.unit{font-size:.30em;color:#c5cede;letter-spacing:0;margin-left:.25em}
-.team-meta{font-size:clamp(9px,.85vw,14px);font-weight:700;color:#b8c2d4;margin-top:-1.8%}
-.members{align-content:start;display:grid;grid-template-columns:1fr;gap:clamp(4px,.65vw,11px);overflow:auto;scrollbar-width:none;min-height:0}
-.members::-webkit-scrollbar{display:none}
-.members.dense{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
-.member{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:clamp(6px,.78vw,13px) clamp(8px,1vw,16px);border-radius:10px;background:rgba(4,7,13,.48);border:1px solid rgba(255,255,255,.08);font-size:clamp(11px,1.35vw,23px);font-weight:800;min-width:0}
-.member-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.member-score{font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap;flex:0 0 auto}
-.empty{color:#8792a7;text-align:center;font-size:clamp(12px,1.2vw,20px);padding:12px;grid-column:1/-1}
-.middle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12%;min-width:0}
-.vs{font-size:clamp(30px,4vw,68px);font-weight:1000;font-style:italic;color:#fff;text-shadow:0 0 24px rgba(255,255,255,.2)}
-.lead{font-size:clamp(8px,.82vw,14px);font-weight:900;letter-spacing:.09em;color:#e5c98d;text-align:center;line-height:1.5;overflow-wrap:anywhere}
-.footer{position:relative;text-align:center;color:#758198;font-size:clamp(8px,.78vw,13px);letter-spacing:.14em;font-weight:700}
-.disabled{position:absolute;inset:0;z-index:3;display:none;place-items:center;background:rgba(5,7,12,.88);font-size:clamp(20px,3vw,48px);font-weight:900;letter-spacing:.08em;text-align:center;padding:20px}
-.stage.off .disabled{display:grid}
-@media(max-aspect-ratio:4/3){
- .stage{width:100vw;height:100vh;padding:3.5% 2.5%;gap:2%}
- .versus-grid{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);gap:1.2%}
- .team{padding:4.5% 3.5%;border-radius:14px;gap:3%}
- .total{font-size:clamp(23px,4.6vw,48px)}
- .team-name{font-size:clamp(12px,1.9vw,21px)}
- .member{font-size:clamp(9px,1.2vw,15px);padding:6px}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:transparent!important;
+ color:#fff;
+ font-family:Arial,"Noto Sans KR",sans-serif;
+}
+body{display:flex;align-items:flex-start;justify-content:center}
+.stage{
+ width:max-content;
+ max-width:100vw;
+ display:flex;
+ align-items:center;
+ gap:22px;
+ padding:8px 12px;
+ background:transparent!important;
+ position:relative;
+}
+.team{
+ display:flex;
+ flex-direction:column;
+ gap:5px;
+ min-width:0;
+}
+.team.red{align-items:flex-end;text-align:right}
+.team.blue{align-items:flex-start;text-align:left}
+.team-name{
+ font-size:17px;
+ font-weight:1000;
+ letter-spacing:.04em;
+ white-space:nowrap;
+}
+.red .team-name{color:#ff7785}
+.blue .team-name{color:#83b8ff}
+.total{
+ font-size:30px;
+ line-height:1.1;
+ font-weight:1000;
+ font-variant-numeric:tabular-nums;
+ white-space:nowrap;
+ text-shadow:1px 2px 4px #000;
+}
+.unit{
+ font-size:13px;
+ margin-left:3px;
+ font-weight:800;
+}
+.members{
+ display:flex;
+ flex-wrap:wrap;
+ gap:5px 9px;
+ max-width:420px;
+}
+.red .members{justify-content:flex-end}
+.blue .members{justify-content:flex-start}
+.member{
+ display:flex;
+ align-items:center;
+ gap:4px;
+ font-size:12px;
+ font-weight:800;
+ white-space:nowrap;
+ text-shadow:1px 2px 4px #000;
+}
+.member-name{color:#fff}
+.member-score{color:#ffe29a;font-variant-numeric:tabular-nums}
+.middle{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:5px;
+ min-width:90px;
+}
+.vs{
+ font-size:23px;
+ font-weight:1000;
+ font-style:italic;
+ text-shadow:1px 2px 5px #000;
+}
+.lead{
+ font-size:12px;
+ font-weight:1000;
+ text-align:center;
+ white-space:nowrap;
+ text-shadow:1px 2px 4px #000;
+}
+.empty{
+ color:#ddd;
+ font-size:11px;
+ text-shadow:1px 2px 4px #000;
+}
+.stage.off{display:none}
+@media(max-width:600px){
+ .stage{gap:10px;padding:5px}
+ .team-name{font-size:13px}
+ .total{font-size:22px}
+ .unit{font-size:10px}
+ .middle{min-width:65px}
+ .vs{font-size:18px}
+ .lead{font-size:10px}
+ .members{max-width:180px;gap:4px 6px}
+ .member{font-size:10px}
 }
 </style>
 </head>
 <body>
 <main class="stage off" id="stage">
- <header class="top"><div class="eyebrow">LIVE MATCH</div><div class="title" id="title">TEAM BATTLE</div></header>
- <section class="versus-grid">
-  <article class="team red">
-   <div class="team-name" id="teamAName">RED TEAM</div>
-   <div><div class="total"><span id="teamATotal">0</span><span class="unit">POINTS</span></div><div class="team-meta" id="teamAMeta">0 MEMBERS</div></div>
-   <div class="members" id="teamAMembers"><div class="empty">팀 A 스트리머를 선택하세요</div></div>
-  </article>
-  <div class="middle"><div class="vs">VS</div><div class="lead" id="lead">MATCH<br>IN PROGRESS</div></div>
-  <article class="team blue">
-   <div class="team-name" id="teamBName">BLUE TEAM</div>
-   <div><div class="total"><span id="teamBTotal">0</span><span class="unit">POINTS</span></div><div class="team-meta" id="teamBMeta">0 MEMBERS</div></div>
-   <div class="members" id="teamBMembers"><div class="empty">팀 B 스트리머를 선택하세요</div></div>
-  </article>
+
+ <section class="team red">
+  <div class="team-name" id="teamAName">RED TEAM</div>
+  <div class="total">
+   <span id="teamATotal">0</span><span class="unit">점</span>
+  </div>
+  <div class="members" id="teamAMembers">
+   <div class="empty">팀원 없음</div>
+  </div>
  </section>
- <footer class="footer">EXCEL HUD · TEAM BATTLE</footer>
- <div class="disabled">대결 화면 준비 중</div>
+
+ <div class="middle">
+  <div class="vs">VS</div>
+  <div class="lead" id="lead">동점</div>
+ </div>
+
+ <section class="team blue">
+  <div class="team-name" id="teamBName">BLUE TEAM</div>
+  <div class="total">
+   <span id="teamBTotal">0</span><span class="unit">점</span>
+  </div>
+  <div class="members" id="teamBMembers">
+   <div class="empty">팀원 없음</div>
+  </div>
+ </section>
+
 </main>
+
 <script src="/common.js"></script>
 <script>
 (()=>{
 'use strict';
+
 const H=HUD;
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.max(0,Number(n)||0).toLocaleString('ko-KR');
+
 function draw(s){
  if(!s)return;
+
  const cfg=s.settings?.battle||{};
  const idsA=Array.isArray(cfg.teamA?.memberIds)?cfg.teamA.memberIds.map(String):[];
  const idsB=Array.isArray(cfg.teamB?.memberIds)?cfg.teamB.memberIds.map(String):[];
  const roster=Array.isArray(s.bjs)?s.bjs:[];
+
  const findMembers=ids=>{
   const set=new Set(ids);
   return roster.filter(x=>set.has(String(x.id)));
  };
+
  const teamA=findMembers(idsA);
  const teamB=findMembers(idsB);
- const sum=members=>members.reduce((total,x)=>total+Math.max(0,Number(x.amount)||0),0);
- const scoreA=sum(teamA),scoreB=sum(teamB);
+
+ const sum=members=>
+  members.reduce((total,x)=>total+Math.max(0,Number(x.amount)||0),0);
+
+ const scoreA=sum(teamA);
+ const scoreB=sum(teamB);
+ const diff=Math.abs(scoreA-scoreB);
+
  const nameA=String(cfg.teamA?.name||'RED TEAM');
  const nameB=String(cfg.teamB?.name||'BLUE TEAM');
+
  $('stage').classList.toggle('off',cfg.enabled!==true);
- $('title').textContent=String(cfg.title||'TEAM BATTLE');
+
  $('teamAName').textContent=nameA;
  $('teamBName').textContent=nameB;
+
  $('teamATotal').textContent=fmt(scoreA);
  $('teamBTotal').textContent=fmt(scoreB);
- $('teamAMeta').textContent=teamA.length+' MEMBERS';
- $('teamBMeta').textContent=teamB.length+' MEMBERS';
+
  const render=(members,side)=>{
   const box=$(side==='A'?'teamAMembers':'teamBMembers');
-  box.classList.toggle('dense',members.length>7);
-  box.innerHTML=members.length?members.map(x=>
-   `<div class="member"><span class="member-name">${H.esc(x.name||'이름 없음')}</span><span class="member-score">${fmt(x.amount)}점</span></div>`
-  ).join(''):'<div class="empty">관리 화면에서 팀원을 선택하세요</div>';
+
+  box.innerHTML=members.length
+   ?members.map(x=>
+    `<div class="member">
+      <span class="member-name">${H.esc(x.name||'이름 없음')}</span>
+      <span class="member-score">${fmt(x.amount)}점</span>
+    </div>`
+   ).join('')
+   :'<div class="empty">팀원 없음</div>';
  };
+
  render(teamA,'A');
  render(teamB,'B');
- $('lead').textContent=scoreA===scoreB?'TIED MATCH':scoreA>scoreB?nameA+' LEADING':nameB+' LEADING';
+
+ const lead=$('lead');
+
+ if(scoreA===scoreB){
+  lead.textContent='동점';
+  lead.style.color='#fff';
+ }else if(scoreA>scoreB){
+  lead.textContent=nameA+' '+fmt(diff)+'점 앞섬';
+  lead.style.color='#ff8994';
+ }else{
+  lead.textContent=nameB+' '+fmt(diff)+'점 앞섬';
+  lead.style.color='#83b8ff';
+ }
 }
+
 async function init(){
  H.askKey();
- try{draw(await H.api('/api/state'));}catch(error){$('lead').textContent='연결을 확인하세요';}
+
+ try{
+  draw(await H.api('/api/state'));
+ }catch(error){
+  $('lead').textContent='연결 확인 필요';
+ }
+
  H.connect(draw);
 }
+
 init();
 })();
 </script>
