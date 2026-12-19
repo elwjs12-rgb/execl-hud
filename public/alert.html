@@ -21,7 +21,7 @@
 <section id="alertCard" class="alert-card alert-hidden">
   <div class="alert-art" id="alertArt"></div>
   <div class="alert-headline" id="alertHeadline"></div>
-  <div class="alert-message" id="alertMessage"></div>
+  <div class="alert-message" id="alertMessage" style="font-size:48px"></div>
   <div class="audio-status" id="audioStatus"></div>
 </section>
 </main>
@@ -361,6 +361,9 @@ function show(ev) {
 
 function apply(s) {
   settings = s.settings || {};
+  const messageSize = Number(settings.donationMessageSize);
+  H.$("#alertMessage").style.fontSize =
+    (Number.isInteger(messageSize) && messageSize >= 12 && messageSize <= 160 ? messageSize : 48) + "px";
 
   if (s.current) {
     show(s.current);

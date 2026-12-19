@@ -150,7 +150,7 @@ body.embedded-mode #embeddedView { width:100%; }
   <a href="#remote" data-view="remote">현황관리</a>
   <a href="#rank-control" data-view="rank-control">순위표 관리</a>
   <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 관리</a>
-  <a href="#sig-limit" data-view="sig-limit">시그 금액 제한</a>
+  <a href="#sig-limit" data-view="sig-limit">제한관리</a>
   <a href="#battle-control" data-view="battle-control">대결 관리</a>
   <a href="#supporter-rank-control" data-view="supporter-rank-control">후원순위 관리</a>
   <a href="/site-admin.html" target="_blank" rel="noopener">사이트 관리</a>
@@ -454,6 +454,17 @@ body.embedded-mode #embeddedView { width:100%; }
   </div>
 </div>
 
+<div class="panel full">
+  <div class="panel-head"><h2>알림화면 후원 메시지 설정</h2></div>
+  <div class="stack">
+    <label>후원 메시지 글자 크기 (px)
+      <input id="donationMessageSize" type="number" min="12" max="160" step="1" value="48">
+    </label>
+    <div class="actions"><button type="button" id="saveMessageSize">메시지 크기 저장</button></div>
+    <p class="hint">알림화면의 후원 메시지에 적용돼. 기본값은 48px이야.</p>
+  </div>
+</div>
+
 </section>
 
 <p class="hint" style="margin-top:18px">
@@ -712,6 +723,7 @@ function drawSigs(){
 function loadSettings(){
   const s=state.settings||{};
   const defaults={
+    donationMessageSize:48,
     title:"실시간 순위표",
     maxRows:15,
     unit:"점",
@@ -1187,6 +1199,18 @@ H.$("#presetDelete").onclick=async()=>{
   }catch(e){
     H.toast(e.message,true);
   }
+};
+
+H.$("#saveMessageSize").onclick=async()=>{
+  const size=Number(val("donationMessageSize"));
+  if(!Number.isInteger(size)||size<12||size>160){
+    return H.toast("글자 크기는 12~160px로 입력해 줘.",true);
+  }
+  try{
+    const d=await H.saveState({settings:{donationMessageSize:size}});
+    refresh(d.state);
+    H.toast("후원 메시지 크기를 저장했어.");
+  }catch(e){ H.toast(e.message,true); }
 };
 
 /* 순위표 설정 */
