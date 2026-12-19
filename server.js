@@ -35,7 +35,6 @@ const initial = () => ({
     duration: 7,
     sigGapSeconds: 1.5,
     maxRows: 15,
-    sortMode: 'amount'
   },
   bjs: [],
   streamers: [],
