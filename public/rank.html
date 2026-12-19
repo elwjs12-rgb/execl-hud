@@ -205,8 +205,6 @@ function render(s){
   }else{
 
    // 숨긴 열이 있어도 원래 셀 번호를 사용
-   const rowAlign=['left','center','right'].includes(r.align)?r.align:null;
-
    let cells=cols.map(c=>{
     let x=(r.cells||[])[c._sourceIndex]||{};
 
@@ -220,7 +218,7 @@ function render(s){
       color:${x.color||c.cellColor||'#fff'} !important;
       width:${Number(c.width)||160}px !important;
       height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px;
-      text-align:${rowAlign||safeAlign(c.align)}
+      text-align:${safeAlign(x.align||c.align)}
      ">${H.esc(v)}</td>`;
    }).join('');
 
