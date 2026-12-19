@@ -20,9 +20,14 @@
 .preview{overflow:auto;background:#080a10;border:1px solid #343746;border-radius:10px;padding:10px}
 .preview iframe{display:block;width:100%;height:520px;border:0;background:transparent}
 .pin-list{display:grid;gap:8px}
-.pin-row{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px;align-items:center;padding:11px 13px;border:1px solid #3a3e4e;border-radius:10px;background:#11141d}
-.pin-row strong{display:block}
+.pin-row{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:start;padding:14px;border:1px solid #343a4b;border-radius:12px;background:#11141d}
+.pin-row strong{display:block;font-size:15px}
 .pin-row small{color:#aeb3c2}
+.pin-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:10px}
+.pin-field{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;padding:9px;border:1px solid #303648;border-radius:9px;background:#171b27}
+.pin-field-title{grid-column:1/-1;font-size:13px;font-weight:700;color:#d9deea}
+.pin-field label{font-size:12px;color:#aeb3c2}
+.pin-field input{margin-top:4px}
 .pin-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .hidden-item{opacity:.55;border-style:dashed!important}
 @media(max-width:600px){
@@ -229,39 +234,32 @@ function drawPinManager(){
 
     const isAmount=c.field==='amount';
     const x=isAmount?(Number(b.amount)||0):(values[b.id]?.[c.id]??'');
-    const goalTarget=goalTargets[b.id]?.[c.id];
+    const goalTarget=goalTargets[String(b.id)]?.[String(c.id)];
 
     return `
-     <div class="item" style="padding:9px">
-      <b>${esc(c.label)}</b>
-      ${isAmount
-       ?`<small class="muted">현재값: ${H.money(x)}</small>`
-       :`<label>현재값
-          <input type="number" step="any"
-           data-pin-value="${esc(b.id)}"
-           data-col-id="${esc(c.id)}"
-           value="${esc(x)}" placeholder="숫자 입력">
-         </label>`}
+     <div class="pin-field">
+      <div class="pin-field-title">${esc(c.label)}</div>
+      <label>현재값
+       ${isAmount
+        ?`<input type="text" readonly value="${esc(H.money(x))}" aria-label="${esc(c.label)} 현재값">`
+        :`<input type="number" step="any" data-pin-value="${esc(b.id)}" data-col-id="${esc(c.id)}" value="${esc(x)}" placeholder="현재값">`}
+      </label>
       <label>목표값
-       <input type="number" step="any"
-        data-goal-value="${esc(b.id)}"
-        data-col-id="${esc(c.id)}"
-        value="${goalTarget===undefined?'':esc(goalTarget)}"
-        placeholder="목표 미설정">
+       <input type="number" step="any" data-goal-value="${esc(b.id)}" data-col-id="${esc(c.id)}" value="${goalTarget===undefined?'':esc(goalTarget)}" placeholder="미설정">
       </label>
      </div>`;
    }).join('');
 
    return `
-    <div class="pin-row" style="grid-template-columns:minmax(0,1fr) minmax(140px,180px)">
+    <div class="pin-row">
      <div>
       <strong>${esc(b.name||'이름 없음')}</strong>
       <small>현재 점수 ${H.money(b.amount||0)}점</small>
-      <div class="grid2" style="margin-top:8px">
+      <div class="pin-fields">
        ${fields||'<small class="muted">목표값을 설정할 숫자 열이 없습니다.</small>'}
       </div>
      </div>
-     <label>고정할 순번
+     <label>순위 고정
       <select data-pin-position="${esc(b.id)}">
        <option value="0" ${!v?'selected':''}>자동 정렬</option>
        ${Array.from({
@@ -278,8 +276,17 @@ function drawPinManager(){
 
 function sendPreviewDraft(){
  const frame=$('rankPreview');
- if(!frame?.contentWindow)return;
+ if(!frame?.contentWindow||!state)return;
 
+ const oldPin=state.settings?.rankPin||{};
+ const rankPin={
+  ...oldPin,
+  positions:{...(oldPin.positions||{})},
+  values:Object.fromEntries(Object.entries(oldPin.values||{}).map(([id,values])=>[id,{...values}])),
+  goalTargets:Object.fromEntries(Object.entries(oldPin.goalTargets||{}).map(([id,targets])=>[id,{...targets}])),
+  sortColumn:$('pinSortColumn').value,
+  direction:$('pinSortDirection').value
+ };
  const settings={
   ...(state.settings||{}),
   title:$('title').value,
@@ -287,18 +294,11 @@ function sendPreviewDraft(){
   unit:$('unit').value,
   rankWidth:Math.max(300,+$('rankWidth').value||900),
   rowHeight:Math.max(20,+$('rowHeight').value||42),
-  rankLayout:layout,
-  rankPin:{
-   ...(state.settings?.rankPin||{}),
-   sortColumn:$('pinSortColumn').value,
-   direction:$('pinSortDirection').value
-  }
+  rankLayout:JSON.parse(JSON.stringify(layout)),
+  rankPin
  };
 
- frame.contentWindow.postMessage({
-  type:'rank-preview-draft',
-  settings
- },location.origin);
+ frame.contentWindow.postMessage({type:'rank-preview-draft',settings},location.origin);
 }
 
 function draw(){
@@ -643,48 +643,35 @@ $('addRow').onclick=()=>{
 });
 
 $('pinStreamerList').addEventListener('input',e=>{
- const id=e.target.dataset.pinValue;
- const col=e.target.dataset.colId;
-
- if(!id||!col)return;
-
- state.settings=state.settings||{};
- state.settings.rankPin=state.settings.rankPin||{};
- state.settings.rankPin.values=state.settings.rankPin.values||{};
- state.settings.rankPin.values[id]=state.settings.rankPin.values[id]||{};
-
- state.settings.rankPin.values[id][col]=
-  e.target.value===''?'':Number(e.target.value);
-
- drawRows();
- sendPreviewDraft();
-});
-
-$('pinStreamerList').addEventListener('input',e=>{
- const id=e.target.dataset.goalValue;
+ const id=e.target.dataset.pinValue||e.target.dataset.goalValue;
  const col=e.target.dataset.colId;
  if(!id||!col)return;
 
  state.settings=state.settings||{};
  state.settings.rankPin=state.settings.rankPin||{};
- state.settings.rankPin.goalTargets=state.settings.rankPin.goalTargets||{};
- state.settings.rankPin.goalTargets[id]=state.settings.rankPin.goalTargets[id]||{};
+ const pin=state.settings.rankPin;
 
- const raw=String(e.target.value??'').trim();
- if(raw===''){
-  delete state.settings.rankPin.goalTargets[id][col];
-  if(!Object.keys(state.settings.rankPin.goalTargets[id]).length){
-   delete state.settings.rankPin.goalTargets[id];
-  }
+ if(e.target.dataset.pinValue){
+  pin.values=pin.values||{};
+  pin.values[id]=pin.values[id]||{};
+  pin.values[id][col]=e.target.value===''?'':Number(e.target.value);
  }else{
-  const target=Number(raw);
-  if(!Number.isFinite(target)){
-   e.target.setCustomValidity('목표값은 유효한 숫자로 입력해 주세요.');
-   e.target.reportValidity();
-   return;
+  pin.goalTargets=pin.goalTargets||{};
+  pin.goalTargets[id]=pin.goalTargets[id]||{};
+  const raw=String(e.target.value??'').trim();
+  if(raw===''){
+   delete pin.goalTargets[id][col];
+   if(!Object.keys(pin.goalTargets[id]).length)delete pin.goalTargets[id];
+  }else{
+   const target=Number(raw);
+   if(!Number.isFinite(target)){
+    e.target.setCustomValidity('목표값은 유효한 숫자로 입력해 주세요.');
+    e.target.reportValidity();
+    return;
+   }
+   e.target.setCustomValidity('');
+   pin.goalTargets[id][col]=target;
   }
-  e.target.setCustomValidity('');
-  state.settings.rankPin.goalTargets[id][col]=target;
  }
  sendPreviewDraft();
 });
@@ -785,6 +772,10 @@ $('reset').onclick=()=>{
  draw();
 };
 
+window.addEventListener('message',e=>{
+ if(e.origin===location.origin&&e.data?.type==='rank-preview-ready')sendPreviewDraft();
+});
+
 async function init(){
  try{
   state=await H.api('/api/state');
@@ -796,9 +787,8 @@ async function init(){
 
   const k=H.askKey();
 
-  $('rankPreview').src='/rank.html?preview='+Date.now()+(k?'&key='+encodeURIComponent(k):'');
-
   $('rankPreview').onload=sendPreviewDraft;
+  $('rankPreview').src='/rank.html?preview='+Date.now()+(k?'&key='+encodeURIComponent(k):'');
 
  }catch(e){
   $('status').textContent=e.message;

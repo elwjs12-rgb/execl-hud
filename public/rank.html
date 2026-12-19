@@ -64,10 +64,14 @@ function fmt(n){
 
 function goalDisplay(current,goalTarget,column){
  // 목표값은 현재값과 별도 저장된 숫자만 사용한다. 현재값으로 대체하지 않는다.
+ // 빈 현재값을 Number('') === 0 으로 처리하면 목표값 전체가 '남은 수치'로 표시되므로 차단한다.
  if(goalTarget===undefined||goalTarget===null||goalTarget==='')return null;
+ if(current===undefined||current===null||String(current).trim()==='')return null;
  const target=Number(goalTarget);
  if(!Number.isFinite(target))return null;
- const value=Number(current);
+ const currentText=String(current).trim();
+ if(currentText==='')return null;
+ const value=Number(currentText);
  if(!Number.isFinite(value))return null;
  const remaining=target-value;
  const mode=column.goalMode||'remaining';
@@ -112,11 +116,20 @@ function render(s){
  latestState=s;
 
  if(previewDraft){
+  const liveSettings=s.settings||{};
+  const draftPin=previewDraft.rankPin||{};
   s={
    ...s,
    settings:{
-    ...(s.settings||{}),
-    ...previewDraft
+    ...liveSettings,
+    ...previewDraft,
+    rankPin:{
+     ...(liveSettings.rankPin||{}),
+     ...draftPin,
+     positions:{...(liveSettings.rankPin?.positions||{}),...(draftPin.positions||{})},
+     values:{...(liveSettings.rankPin?.values||{}),...(draftPin.values||{})},
+     goalTargets:{...(liveSettings.rankPin?.goalTargets||{}),...(draftPin.goalTargets||{})}
+    }
    }
   };
  }
@@ -295,11 +308,12 @@ window.addEventListener('message',e=>{
  if(e.data?.type!=='rank-preview-draft'||!e.data.settings)return;
 
  previewDraft=e.data.settings;
-
- if(latestState){
-  render(latestState);
- }
+ if(latestState)render(latestState);
 });
+
+if(window.parent!==window){
+ window.parent.postMessage({type:'rank-preview-ready'},location.origin);
+}
 
 H.api('/api/state')
  .then(render)
