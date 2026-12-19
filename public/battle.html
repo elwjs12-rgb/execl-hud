@@ -1,4 +1,11 @@
 
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>팀 대결</title>
+<style>
 *{box-sizing:border-box}
 html,body{
  margin:0;width:100%;height:100%;overflow:hidden;
@@ -115,7 +122,8 @@ body{display:grid;place-items:center}
  text-align:center;
  font-variant-numeric:tabular-nums;
  text-shadow:0 2px 8px #000;
- white-space:nowrap;overflow:hidden;
+ white-space:nowrap;
+ overflow:hidden;
  letter-spacing:-.05em;
 }
 .stage.off{display:none}
@@ -134,3 +142,130 @@ body{display:grid;place-items:center}
  .member{font-size:clamp(10px,1.5vw,14px);padding:7px}
  .lead{font-size:clamp(8px,1.5vw,15px);padding:9px 3px}
 }
+</style>
+</head>
+<body>
+<main class="stage off" id="stage">
+
+ <article class="team red">
+  <div class="team-head">
+   <div class="team-name" id="teamAName">RED TEAM</div>
+   <div class="team-label">TEAM A</div>
+  </div>
+  <div>
+   <div class="total"><span id="teamATotal">0</span><span class="unit">점</span></div>
+   <div class="team-meta" id="teamAMeta">0명 참여</div>
+  </div>
+  <div class="members" id="teamAMembers">
+   <div class="empty">팀원을 선택하세요</div>
+  </div>
+ </article>
+
+ <div class="middle">
+  <div class="lead" id="lead">0</div>
+ </div>
+
+ <article class="team blue">
+  <div class="team-head">
+   <div class="team-name" id="teamBName">BLUE TEAM</div>
+   <div class="team-label">TEAM B</div>
+  </div>
+  <div>
+   <div class="total"><span id="teamBTotal">0</span><span class="unit">점</span></div>
+   <div class="team-meta" id="teamBMeta">0명 참여</div>
+  </div>
+  <div class="members" id="teamBMembers">
+   <div class="empty">팀원을 선택하세요</div>
+  </div>
+ </article>
+
+</main>
+
+<script src="/common.js"></script>
+<script>
+(()=>{
+'use strict';
+const H=HUD;
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.max(0,Number(n)||0).toLocaleString('ko-KR');
+
+function fitLead(){
+ const el=$('lead');
+ if(!el)return;
+
+ el.style.fontSize='';
+ const maxSize=parseFloat(getComputedStyle(el).fontSize);
+ const available=el.clientWidth-16;
+ if(!available)return;
+
+ let size=maxSize;
+ while(el.scrollWidth>el.clientWidth && size>6){
+  size-=1;
+  el.style.fontSize=size+'px';
+ }
+}
+
+function draw(s){
+ if(!s)return;
+ const cfg=s.settings?.battle||{};
+ const idsA=Array.isArray(cfg.teamA?.memberIds)?cfg.teamA.memberIds.map(String):[];
+ const idsB=Array.isArray(cfg.teamB?.memberIds)?cfg.teamB.memberIds.map(String):[];
+ const roster=Array.isArray(s.bjs)?s.bjs:[];
+ const findMembers=ids=>{
+  const set=new Set(ids);
+  return roster.filter(x=>set.has(String(x.id)));
+ };
+
+ const teamA=findMembers(idsA).sort((a,b)=>
+  (Number(b.amount)||0)-(Number(a.amount)||0)
+ );
+ const teamB=findMembers(idsB).sort((a,b)=>
+  (Number(b.amount)||0)-(Number(a.amount)||0)
+ );
+
+ const sum=members=>members.reduce(
+  (total,x)=>total+Math.max(0,Number(x.amount)||0),0
+ );
+ const scoreA=sum(teamA),scoreB=sum(teamB);
+ const diff=Math.abs(scoreA-scoreB);
+
+ $('stage').classList.toggle('off',cfg.enabled!==true);
+ $('teamAName').textContent=String(cfg.teamA?.name||'RED TEAM');
+ $('teamBName').textContent=String(cfg.teamB?.name||'BLUE TEAM');
+ $('teamATotal').textContent=fmt(scoreA);
+ $('teamBTotal').textContent=fmt(scoreB);
+ $('teamAMeta').textContent=teamA.length+'명 참여';
+ $('teamBMeta').textContent=teamB.length+'명 참여';
+
+ const render=(members,side)=>{
+  const box=$(side==='A'?'teamAMembers':'teamBMembers');
+  box.innerHTML=members.length?members.map(x=>
+   `<div class="member">
+    <span class="member-name">${H.esc(x.name||'이름 없음')}</span>
+    <span class="member-score">${fmt(x.amount)}점</span>
+   </div>`
+  ).join(''):'<div class="empty">관리 화면에서 팀원을 선택하세요</div>';
+ };
+
+ render(teamA,'A');
+ render(teamB,'B');
+
+ $('lead').textContent=fmt(diff);
+ $('lead').style.color=scoreA===scoreB?'#fff':scoreA>scoreB?'#ff8994':'#83b8ff';
+
+ requestAnimationFrame(fitLead);
+}
+
+async function init(){
+ H.askKey();
+ try{draw(await H.api('/api/state'));}
+ catch(error){$('lead').textContent='-';}
+ H.connect(draw);
+}
+init();
+
+window.addEventListener('resize',fitLead);
+})();
+</script>
+</body>
+</html>
