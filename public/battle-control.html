@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>대결 관리</title>
+<link rel="stylesheet" href="/base.css">
+<style>
+:root{color-scheme:dark}
+body{background:#0b0e16}
+.app{max-width:1180px}
+.panel{background:#151a26;border:1px solid #30394c;border-radius:15px;padding:18px;margin:14px 0}
+.stack{display:grid;gap:12px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.muted{color:#aeb8ca;font-size:13px;line-height:1.6}
+.team-card{--team:#e45b68;border:1px solid var(--team);border-radius:13px;padding:14px;background:color-mix(in srgb,var(--team) 8%,#151a26);min-width:0}
+.team-card.blue{--team:#579af3}
+.team-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.team-head h2{margin:0;color:var(--team);font-size:19px}
+.team-score{font-size:23px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.member-list{display:grid;gap:8px;margin-top:12px}
+.member-option{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid #343d50;border-radius:10px;background:#101521;min-width:0}
+.member-name{font-weight:750;min-width:0;overflow-wrap:anywhere}
+.member-amount{margin-left:auto;color:#f3d49b;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.assign-set{display:flex;gap:10px;align-items:center;margin-left:8px;flex:0 0 auto}
+.assign-set label{display:flex;align-items:center;gap:4px;font-size:12px;color:#d2d9e5;cursor:pointer}
+.assign-set input{width:17px;height:17px;accent-color:#d9a34b;margin:0}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.toolbar button{min-height:42px}
+.switch-row{display:flex;align-items:center;gap:10px}
+.switch-row input{width:19px;height:19px;accent-color:#d9a34b}
+.connection{font-size:13px;color:#aeb8ca}
+.connection.ok{color:#8bd5a5}
+.empty{padding:18px;text-align:center;color:#9ca6b8;border:1px dashed #3b4355;border-radius:10px}
+.save-status{min-height:20px;color:#b7c0d0;font-size:13px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}.panel{padding:13px}.team-head{align-items:flex-start;flex-direction:column}.member-option{flex-wrap:wrap}.assign-set{margin-left:auto}}
+</style>
+</head>
+<body>
+<main class="app">
+<header class="topbar">
+ <div class="brand"><div class="brand-mark">VS</div><div><h1>대결 관리</h1><p>순위표 스트리머를 선택해 두 팀으로 구성합니다.</p></div></div>
+ <div class="connection" id="connection">연결 확인 중</div>
+</header>
+
+<section class="panel stack">
+ <h2>대결 기본 설정</h2>
+ <label>대결 제목<input id="battleTitle" maxlength="40" placeholder="예: TEAM BATTLE"></label>
+ <label class="switch-row"><input id="battleEnabled" type="checkbox"><span>OBS 대결 화면 표시</span></label>
+ <p class="muted">점수는 순위표에 등록된 스트리머의 현재 점수를 자동으로 가져옵니다. 이 화면에서는 점수를 따로 입력하지 않습니다.</p>
+</section>
+
+<section class="panel stack">
+ <div class="toolbar"><h2 style="margin:0">팀 구성</h2><span class="muted">한 스트리머는 한 팀에만 배정할 수 있습니다.</span></div>
+ <div class="grid2">
+  <section class="team-card">
+   <div class="team-head"><h2>팀 A</h2><span class="team-score" id="teamAScore">0점</span></div>
+   <label>팀 이름<input id="teamAName" maxlength="24" placeholder="RED TEAM"></label>
+   <div class="member-list" id="teamAList"></div>
+  </section>
+  <section class="team-card blue">
+   <div class="team-head"><h2>팀 B</h2><span class="team-score" id="teamBScore">0점</span></div>
+   <label>팀 이름<input id="teamBName" maxlength="24" placeholder="BLUE TEAM"></label>
+   <div class="member-list" id="teamBList"></div>
+  </section>
+ </div>
+ <div class="toolbar">
+  <button id="saveBattle" type="button">대결 설정 저장</button>
+  <button id="clearTeams" class="secondary" type="button">팀 구성 초기화</button>
+  <button id="openBattle" class="secondary" type="button">OBS 대결 화면 열기</button>
+ </div>
+ <p class="save-status" id="saveStatus" aria-live="polite">저장 전 변경 사항은 OBS 화면에 반영되지 않습니다.</p>
+</section>
+
+<section class="panel">
+ <h2>선택 가능한 스트리머</h2>
+ <p class="muted">현재 순위표에 등록된 스트리머만 표시됩니다. A 또는 B를 선택해 팀에 배정하세요. 체크를 해제하면 팀에서 제외됩니다.</p>
+ <div id="roster" class="member-list"></div>
+</section>
+</main>
+<script src="/common.js"></script>
+<script>
+(()=>{
+'use strict';
+const H=HUD;
+let state=null;
+let draft=null;
+let saving=false;
+const $=id=>document.getElementById(id);
+const esc=v=>H.esc(String(v??''));
+const amount=v=>Math.max(0,Number(v)||0);
+const money=v=>H.money(amount(v));
+const roster=()=>Array.isArray(state?.bjs)?state.bjs:[];
+
+function uniqueIds(values,validIds){
+ const out=[];
+ const seen=new Set();
+ for(const value of Array.isArray(values)?values:[]){
+  const id=String(value);
+  if(validIds.has(id)&&!seen.has(id)){seen.add(id);out.push(id);}
+ }
+ return out;
+}
+function currentBattle(){
+ const saved=state?.settings?.battle||{};
+ const valid=new Set(roster().map(x=>String(x.id)));
+ const teamA=uniqueIds(saved.teamA?.memberIds,valid);
+ const usedA=new Set(teamA);
+ const teamB=uniqueIds(saved.teamB?.memberIds,valid).filter(id=>!usedA.has(id));
+ return {
+  enabled:saved.enabled!==false,
+  title:String(saved.title||'TEAM BATTLE'),
+  teamA:{name:String(saved.teamA?.name||'RED TEAM'),memberIds:teamA},
+  teamB:{name:String(saved.teamB?.name||'BLUE TEAM'),memberIds:teamB}
+ };
+}
+function ensureDraft(){if(!draft)draft=currentBattle();}
+function cleanDraft(){
+ ensureDraft();
+ const valid=new Set(roster().map(x=>String(x.id)));
+ draft.teamA.memberIds=uniqueIds(draft.teamA.memberIds,valid);
+ const a=new Set(draft.teamA.memberIds);
+ draft.teamB.memberIds=uniqueIds(draft.teamB.memberIds,valid).filter(id=>!a.has(id));
+}
+function teamTotal(ids){
+ const selected=new Set(ids);
+ return roster().reduce((sum,b)=>selected.has(String(b.id))?sum+amount(b.amount):sum,0);
+}
+function renderTeam(ids,key){
+ const selected=new Set(ids);
+ const members=roster().filter(b=>selected.has(String(b.id)));
+ if(!members.length)return '<div class="empty">아직 배정된 스트리머가 없습니다.</div>';
+ return members.map(b=>`<div class="member-option"><span class="member-name">${esc(b.name)}</span><span class="member-amount">${money(b.amount)}점</span><button class="secondary" type="button" data-remove-id="${esc(b.id)}" data-remove-team="${key}">제외</button></div>`).join('');
+}
+function drawRoster(){
+ const list=roster();
+ const a=new Set(draft.teamA.memberIds),b=new Set(draft.teamB.memberIds);
+ $('roster').innerHTML=list.length?list.map(s=>{
+  const id=String(s.id);
+  return `<div class="member-option">
+   <span class="member-name">${esc(s.name)}</span>
+   <span class="member-amount">${money(s.amount)}점</span>
+   <span class="assign-set">
+    <label><input type="checkbox" data-assign-id="${esc(id)}" data-team="A" ${a.has(id)?'checked':''}> A팀</label>
+    <label><input type="checkbox" data-assign-id="${esc(id)}" data-team="B" ${b.has(id)?'checked':''}> B팀</label>
+   </span>
+  </div>`;
+ }).join(''):'<div class="empty">현재 순위표에 등록된 스트리머가 없습니다.</div>';
+}
+function draw(){
+ if(!state)return;
+ ensureDraft();cleanDraft();
+ $('teamAScore').textContent=money(teamTotal(draft.teamA.memberIds))+'점';
+ $('teamBScore').textContent=money(teamTotal(draft.teamB.memberIds))+'점';
+ $('teamAList').innerHTML=renderTeam(draft.teamA.memberIds,'A');
+ $('teamBList').innerHTML=renderTeam(draft.teamB.memberIds,'B');
+ drawRoster();
+}
+function setConnection(ok){
+ $('connection').textContent=ok?'실시간 연결됨':'연결 재시도 중';
+ $('connection').classList.toggle('ok',!!ok);
+}
+function assign(id,key){
+ ensureDraft();
+ const a=draft.teamA.memberIds.filter(x=>x!==id);
+ const b=draft.teamB.memberIds.filter(x=>x!==id);
+ if(key==='A')a.push(id);
+ if(key==='B')b.push(id);
+ draft.teamA.memberIds=a;
+ draft.teamB.memberIds=b;
+ draw();
+}
+
+$('roster').addEventListener('change',e=>{
+ const input=e.target.closest('[data-assign-id]');
+ if(!input)return;
+ const id=input.dataset.assignId;
+ if(input.checked){assign(id,input.dataset.team);return;}
+ ensureDraft();
+ const key=input.dataset.team==='A'?'teamA':'teamB';
+ draft[key].memberIds=draft[key].memberIds.filter(x=>x!==id);
+ draw();
+});
+$('teamAList').addEventListener('click',removeMember);
+$('teamBList').addEventListener('click',removeMember);
+function removeMember(e){
+ const button=e.target.closest('[data-remove-id]');
+ if(!button)return;
+ ensureDraft();
+ const key=button.dataset.removeTeam==='A'?'teamA':'teamB';
+ const id=button.dataset.removeId;
+ draft[key].memberIds=draft[key].memberIds.filter(x=>x!==id);
+ draw();
+}
+$('battleTitle').addEventListener('input',()=>{ensureDraft();draft.title=$('battleTitle').value;});
+$('battleEnabled').addEventListener('change',()=>{ensureDraft();draft.enabled=$('battleEnabled').checked;});
+$('teamAName').addEventListener('input',()=>{ensureDraft();draft.teamA.name=$('teamAName').value;});
+$('teamBName').addEventListener('input',()=>{ensureDraft();draft.teamB.name=$('teamBName').value;});
+$('clearTeams').addEventListener('click',()=>{ensureDraft();draft.teamA.memberIds=[];draft.teamB.memberIds=[];draw();});
+$('openBattle').addEventListener('click',()=>window.open('/battle.html','_blank','noopener,noreferrer'));
+$('saveBattle').addEventListener('click',async()=>{
+ if(saving)return;
+ saving=true;$('saveBattle').disabled=true;
+ try{
+  ensureDraft();cleanDraft();
+  draft.title=$('battleTitle').value.trim()||'TEAM BATTLE';
+  draft.enabled=$('battleEnabled').checked;
+  draft.teamA.name=$('teamAName').value.trim()||'RED TEAM';
+  draft.teamB.name=$('teamBName').value.trim()||'BLUE TEAM';
+  const payload={
+   enabled:draft.enabled,
+   title:draft.title,
+   teamA:{name:draft.teamA.name,memberIds:[...draft.teamA.memberIds]},
+   teamB:{name:draft.teamB.name,memberIds:[...draft.teamB.memberIds]}
+  };
+  const settings={...(state.settings||{}),battle:payload};
+  const result=await H.saveState({settings});
+  if(!result?.state)throw new Error('저장 결과를 확인할 수 없습니다. 새로고침 후 저장 여부를 확인하세요.');
+  state=result.state;
+  draft=currentBattle();
+  $('battleTitle').value=draft.title;
+  $('battleEnabled').checked=draft.enabled;
+  $('teamAName').value=draft.teamA.name;
+  $('teamBName').value=draft.teamB.name;
+  draw();
+  $('saveStatus').textContent='저장 완료 · OBS 대결 화면에 반영되었습니다.';
+  H.toast('대결 설정을 저장했습니다.');
+ }catch(error){
+  $('saveStatus').textContent='저장 실패: '+error.message;
+  H.toast(error.message,true);
+ }finally{
+  saving=false;$('saveBattle').disabled=false;
+ }
+});
+
+async function init(){
+ H.askKey();
+ try{
+  state=await H.api('/api/state');
+  draft=currentBattle();
+  $('battleTitle').value=draft.title;
+  $('battleEnabled').checked=draft.enabled;
+  $('teamAName').value=draft.teamA.name;
+  $('teamBName').value=draft.teamB.name;
+  draw();
+ }catch(error){H.toast(error.message,true);}
+ H.connect(next=>{
+  state=next;
+  if(!draft){
+   draft=currentBattle();
+   $('battleTitle').value=draft.title;
+   $('battleEnabled').checked=draft.enabled;
+   $('teamAName').value=draft.teamA.name;
+   $('teamBName').value=draft.teamB.name;
+  }
+  draw();
+ },null,setConnection);
+}
+init();
+})();
+</script>
+</body>
+</html>

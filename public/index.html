@@ -150,6 +150,7 @@ body.embedded-mode #embeddedView { width:100%; }
   <a href="#remote" data-view="remote">현황관리</a>
   <a href="#rank-control" data-view="rank-control">순위표 관리</a>
   <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 관리</a>
+  <a href="#battle-control" data-view="battle-control">대결 관리</a>
   <a href="#supporter-rank-control" data-view="supporter-rank-control">후원순위 관리</a>
   <a href="/site-admin.html" target="_blank" rel="noopener">사이트 관리</a>
   <a href="/rank.html" target="_blank" rel="noopener">순위표</a>
@@ -158,6 +159,7 @@ body.embedded-mode #embeddedView { width:100%; }
   <a href="/next.html" target="_blank" rel="noopener">다음시그</a>
   <a href="/supporter-rank.html" target="_blank" rel="noopener">후원순위</a>
   <a href="/sig-hunter.html" target="_blank" rel="noopener">시그헌터</a>
+  <a href="/battle.html" target="_blank" rel="noopener">대결</a>
   <a href="/support.html" target="_blank" rel="noopener">후원 사이트</a>
 </nav>
 
@@ -214,6 +216,100 @@ body.embedded-mode #embeddedView { width:100%; }
         <tr><td colspan="4" class="empty">불러오는 중...</td></tr>
       </tbody>
     </table>
+  </div>
+</div>
+
+<!-- 현재 순위표 -->
+<div class="panel full">
+  <div class="panel-head">
+    <h2>현재 순위표 스트리머</h2>
+    <span class="pill" id="rankCount">0명</span>
+  </div>
+
+  <p class="hint">
+    이 목록에 있는 스트리머만 방송 순위표와 후원 대상에 표시됩니다.
+    전체 보관함에서 삭제하지 않는 한 스트리머 정보는 유지됩니다.
+  </p>
+
+  <div class="table-wrap" style="margin-top:12px">
+    <table>
+      <thead>
+        <tr>
+          <th>스트리머</th>
+          <th style="text-align:right">점수</th>
+          <th>고정 위치</th>
+          <th>관리</th>
+        </tr>
+      </thead>
+      <tbody id="rankRows">
+        <tr><td colspan="4" class="empty">불러오는 중...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 순위표 및 시그텀 조정 -->
+<div class="panel full">
+  <div class="panel-head">
+    <h2>순위표 및 시그텀 조정</h2>
+  </div>
+
+  <div class="stack">
+    <label>
+      순위표 제목
+      <input id="title" value="실시간 순위표">
+    </label>
+
+    <div class="field-grid">
+      <label>
+        표시 인원
+        <input id="maxRows" type="number" min="1" max="100" value="15">
+      </label>
+
+      <label>
+        점수 단위
+        <input id="unit" value="점" maxlength="8">
+      </label>
+
+      <label>
+        시그 사이 대기 시간 (초)
+        <input id="sigGapSeconds" type="number" min="0" max="30" step="0.1" value="1.5">
+      </label>
+    </div>
+
+    <label>
+      정렬 방식
+      <select id="sortMode">
+        <option value="amount">점수 높은 순 자동 정렬</option>
+        <option value="manual">수동 순서</option>
+      </select>
+    </label>
+
+    <div class="field-grid">
+      <label>
+        순위표 전체 가로 길이 (px)
+        <input id="rankWidth" type="number" min="300" max="2000" step="10" value="900">
+      </label>
+      <label>
+        순위 칸 너비 (px)
+        <input id="rankNumberWidth" type="number" min="30" max="1000" step="5" value="90">
+      </label>
+      <label>
+        스트리머 칸 너비 (px)
+        <input id="rankNameWidth" type="number" min="50" max="1500" step="5" value="500">
+      </label>
+      <label>
+        점수 칸 너비 (px)
+        <input id="rankScoreWidth" type="number" min="50" max="1000" step="5" value="220">
+      </label>
+    </div>
+
+    <button id="saveSettings">순위표 설정 저장</button>
+
+    <p class="hint">
+      상단·하단 고정 스트리머는 점수와 관계없이 지정한 위치에 표시됩니다.
+      일반 스트리머는 자동 점수순 또는 수동 순서를 따릅니다.
+    </p>
   </div>
 </div>
 
@@ -436,6 +532,23 @@ function previewLogoSettings(){
   H.$("#logoImageSettings").hidden=mode!=="image";
 }
 
+/* 순위표 정렬 */
+function sorted(){
+  const a=[...(state.bjs||[])];
+
+  const top=a.filter(x=>x.pin==="top");
+  const bottom=a.filter(x=>x.pin==="bottom");
+  const middle=a.filter(x=>x.pin!=="top"&&x.pin!=="bottom");
+
+  if(state.settings.sortMode!=="manual"){
+    middle.sort((x,y)=>
+      (Number(y.amount)||0)-(Number(x.amount)||0)
+    );
+  }
+
+  return [...top,...middle,...bottom];
+}
+
 /* 전체 스트리머 보관함 */
 function drawBjs(){
   const roster=state.streamers||[];
@@ -466,6 +579,35 @@ function drawBjs(){
       </tr>
     `).join("")
     :'<tr><td colspan="4" class="empty">등록된 스트리머가 없습니다.</td></tr>';
+}
+
+/* 현재 순위표 */
+function drawRankBjs(){
+  const a=sorted();
+
+  H.$("#rankCount").textContent=a.length+"명";
+
+  H.$("#rankRows").innerHTML=a.length
+    ?a.map(b=>`
+      <tr>
+        <td>${H.esc(b.name)}</td>
+        <td class="num">${H.money(b.amount)}</td>
+        <td>
+          <select data-pin="${H.esc(b.id)}">
+            <option value="" ${!b.pin?"selected":""}>고정 안 함</option>
+            <option value="top" ${b.pin==="top"?"selected":""}>상단 고정</option>
+            <option value="bottom" ${b.pin==="bottom"?"selected":""}>하단 고정</option>
+          </select>
+        </td>
+        <td>
+          <div class="actions">
+            <button class="ghost" data-up="${H.esc(b.id)}" aria-label="위로">↑</button>
+            <button class="ghost" data-down="${H.esc(b.id)}" aria-label="아래로">↓</button>
+          </div>
+        </td>
+      </tr>
+    `).join("")
+    :'<tr><td colspan="4" class="empty">순위표에 등록된 스트리머가 없습니다.</td></tr>';
 }
 
 /* 프리셋 목록 */
@@ -571,6 +713,7 @@ function loadSettings(){
     title:"실시간 순위표",
     maxRows:15,
     unit:"점",
+    sortMode:"amount",
     sigGapSeconds:1.5,
     rankWidth:900,
     rankNumberWidth:90,
@@ -590,6 +733,7 @@ function loadSettings(){
 function refresh(s){
   state=s;
   drawBjs();
+  drawRankBjs();
   drawSigs();
   drawPresets();
   loadSettings();
@@ -843,6 +987,66 @@ H.$("#bjRows").onclick=async e=>{
   }
 };
 
+/* 순위표 고정 위치 변경 */
+H.$("#rankRows").onchange=async e=>{
+  const sel=e.target.closest("[data-pin]");
+  if(!sel)return;
+
+  const bjs=(state.bjs||[]).map(b=>
+    b.id===sel.dataset.pin
+      ?{...b,pin:sel.value}
+      :b
+  );
+
+  try{
+    const d=await H.saveState({bjs});
+    refresh(d.state);
+    H.toast("고정 위치를 저장했습니다.");
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+
+/* 순위표 수동 순서 */
+H.$("#rankRows").onclick=async e=>{
+  const t=e.target.closest("button");
+  if(!t)return;
+
+  const id=t.dataset.up||t.dataset.down;
+  if(!id)return;
+
+  if(state.settings.sortMode!=="manual"){
+    return H.toast("수동 순서로 바꾼 뒤 순서를 조정하세요.",true);
+  }
+
+  const a=sorted();
+  const i=a.findIndex(x=>x.id===id);
+  if(i<0)return;
+
+  if(a[i].pin==="top"||a[i].pin==="bottom"){
+    return H.toast("고정된 스트리머는 순서를 이동할 수 없습니다.",true);
+  }
+
+  const middle=a.filter(x=>x.pin!=="top"&&x.pin!=="bottom");
+  const mi=middle.findIndex(x=>x.id===id);
+  const j=t.dataset.up?mi-1:mi+1;
+
+  if(j<0||j>=middle.length)return;
+
+  [middle[mi],middle[j]]=[middle[j],middle[mi]];
+
+  const top=a.filter(x=>x.pin==="top");
+  const bottom=a.filter(x=>x.pin==="bottom");
+  const ordered=[...top,...middle,...bottom];
+
+  try{
+    const d=await H.saveState({bjs:ordered});
+    refresh(d.state);
+  }catch(err){
+    H.toast(err.message,true);
+  }
+};
+
 /* 프리셋 선택 */
 H.$("#presetSelect").onchange=()=>{
   const p=(state.bjsPresets||[])
@@ -983,6 +1187,33 @@ H.$("#presetDelete").onclick=async()=>{
   }
 };
 
+/* 순위표 설정 */
+H.$("#saveSettings").onclick=async()=>{
+  const limit=(id,min,max,def)=>
+    Math.max(min,Math.min(max,Number(val(id))||def));
+
+  const settings={
+    ...(state.settings||{}),
+    title:val("title"),
+    maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),
+    unit:val("unit"),
+    sortMode:val("sortMode"),
+    sigGapSeconds:Math.max(0,Math.min(30,Number(val("sigGapSeconds"))||0)),
+    rankWidth:limit("rankWidth",300,2000,900),
+    rankNumberWidth:limit("rankNumberWidth",30,1000,90),
+    rankNameWidth:limit("rankNameWidth",50,1500,500),
+    rankScoreWidth:limit("rankScoreWidth",50,1000,220)
+  };
+
+  try{
+    const d=await H.saveState({settings});
+    refresh(d.state);
+    H.toast("순위표 설정 저장 완료");
+  }catch(e){
+    H.toast(e.message,true);
+  }
+};
+
 /* 시그 이미지 미리보기 */
 H.$("#sigFile").onchange=async e=>{
   const f=e.target.files[0];
@@ -1101,6 +1332,7 @@ H.$("#sigList").onclick=async e=>{
     remote:'/remote.html',
     'rank-control':'/rank-control.html',
     'sig-hunter-control':'/sig-hunter-control.html',
+    'battle-control':'/battle-control.html',
     'supporter-rank-control':'/supporter-rank-control.html'
   };
 
