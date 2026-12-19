@@ -100,25 +100,33 @@ body{display:grid;place-items:center}
  font-variant-numeric:tabular-nums;font-weight:900;
 }
 .empty{color:#c0c7d4;text-align:center;padding:12px;font-size:13px}
+
+/* 가운데 차이 점수 */
 .middle{
  display:flex;align-items:center;justify-content:center;
  min-width:0;
 }
 .lead{
- min-width:0;
  width:100%;
- padding:13px 5px;
- border-top:2px solid rgba(255,255,255,.7);
- border-bottom:2px solid rgba(255,255,255,.7);
- background:rgba(8,10,17,.3);
- font-size:clamp(17px,2vw,32px);
+ min-width:0;
+ padding:13px 8px;
+ border:1px solid rgba(255,255,255,.35);
+ border-radius:999px;
+ background:linear-gradient(135deg,rgba(35,39,52,.88),rgba(8,10,17,.82));
+ box-shadow:0 0 18px rgba(0,0,0,.35),inset 0 1px 5px rgba(255,255,255,.12);
+ font-size:clamp(10px,1.8vw,29px);
  font-weight:1000;
+ line-height:1;
  text-align:center;
  font-variant-numeric:tabular-nums;
  text-shadow:0 2px 8px #000;
- overflow-wrap:anywhere;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:clip;
+ letter-spacing:-.05em;
 }
 .stage.off{display:none}
+
 @media(max-aspect-ratio:4/3){
  .stage{
   width:100vw;height:100vh;padding:3% 2%;
@@ -129,7 +137,11 @@ body{display:grid;place-items:center}
  .team-name{font-size:clamp(12px,1.8vw,21px)}
  .total{font-size:clamp(23px,4vw,44px)}
  .member{font-size:clamp(10px,1.2vw,15px);padding:7px}
- .lead{font-size:clamp(12px,1.8vw,20px);padding:9px 2px}
+ .lead{
+  font-size:clamp(8px,1.4vw,17px);
+  padding:9px 3px;
+  border-radius:999px;
+ }
 }
 </style>
 </head>
@@ -178,6 +190,23 @@ const H=HUD;
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.max(0,Number(n)||0).toLocaleString('ko-KR');
 
+function fitLead(){
+ const el=$('lead');
+ if(!el)return;
+
+ el.style.fontSize='';
+ const maxSize=parseFloat(getComputedStyle(el).fontSize);
+ const available=el.clientWidth-16;
+
+ if(!available)return;
+
+ let size=maxSize;
+ while(el.scrollWidth>el.clientWidth && size>6){
+  size-=1;
+  el.style.fontSize=size+'px';
+ }
+}
+
 function draw(s){
  if(!s)return;
  const cfg=s.settings?.battle||{};
@@ -222,8 +251,11 @@ function draw(s){
 
  render(teamA,'A');
  render(teamB,'B');
+
  $('lead').textContent=fmt(diff);
  $('lead').style.color=scoreA===scoreB?'#fff':scoreA>scoreB?'#ff8994':'#83b8ff';
+
+ requestAnimationFrame(fitLead);
 }
 
 async function init(){
@@ -233,6 +265,8 @@ async function init(){
  H.connect(draw);
 }
 init();
+
+window.addEventListener('resize',fitLead);
 })();
 </script>
 </body>
