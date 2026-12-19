@@ -417,10 +417,17 @@ function drawRows(){
           <input data-cell="${i}" data-index="${j}" data-key="text" value="${esc(x.text||'')}">
          </label>
 
-         <label>점수를 더할 사람 (선택)
+         <label>합계를 낼 사람 (선택)
           <input data-cell="${i}" data-index="${j}" data-key="formula"
            placeholder="전체 또는 부장 도리, 주임 CK"
            value="${esc(x.formula==='SUM(*)'?'전체':String(x.formula||'').replace(/^SUM\((.*)\)$/i,'$1'))}">
+         </label>
+
+         <label>합계 기준
+          <select data-cell="${i}" data-index="${j}" data-key="formulaMode">
+           <option value="score" ${(x.formulaMode||'score')==='score'?'selected':''}>실제 점수 합계</option>
+           <option value="remaining" ${x.formulaMode==='remaining'?'selected':''}>목표까지 남은 수치 합계</option>
+          </select>
          </label>
 
          <label>배경색

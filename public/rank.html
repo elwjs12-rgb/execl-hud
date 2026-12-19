@@ -87,19 +87,34 @@ function safeAlign(value){
  return ['left','center','right'].includes(value)?value:'center';
 }
 
-function formulaValue(f,list,all){
+function formulaValue(f,list,all,cell,column,goalTargets){
  let m=String(f||'').trim().match(/^SUM\((.*)\)$/i);
  if(!m)return '';
 
  let arg=m[1].trim();
-
  let source=arg==='*'
   ?list
   :arg.split(',').map(x=>
    all.find(b=>String(b.id)===x.trim()||String(b.name)===x.trim())
   ).filter(Boolean);
 
- return fmt(source.reduce((a,b)=>a+(Number(b.amount)||0),0));
+ // 기본 합계는 기존처럼 실제 점수를 더한다.
+ if(cell?.formulaMode!=='remaining'){
+  return fmt(source.reduce((a,b)=>a+(Number(b.amount)||0),0));
+ }
+
+ // 남은 수치 합계는 각 스트리머의 목표값이 설정된 경우에만 계산한다.
+ // 표시 규칙과 동일하게 현재 점수 - 목표값으로 계산한다:
+ // 미달은 음수, 달성은 0, 초과는 양수.
+ const total=source.reduce((sum,b)=>{
+  const target=goalTargets?.[String(b.id)]?.[String(column.id)];
+  if(target===undefined||target===null||String(target).trim()==='')return sum;
+  const goal=Number(target);
+  const current=Number(b.amount);
+  if(!Number.isFinite(goal)||!Number.isFinite(current))return sum;
+  return sum+(current-goal);
+ },0);
+ return fmt(total);
 }
 
 function getList(s){
@@ -128,8 +143,7 @@ function render(s){
      ...draftPin,
      positions:{...(liveSettings.rankPin?.positions||{}),...(draftPin.positions||{})},
      values:{...(liveSettings.rankPin?.values||{}),...(draftPin.values||{})},
-     goalTargets:{...(liveSettings.rankPin?.goalTargets||{}),...(draftPin.goalTargets||{})},
-     streamerCells:{...(liveSettings.rankPin?.streamerCells||{}),...(draftPin.streamerCells||{})}
+     goalTargets:{...(liveSettings.rankPin?.goalTargets||{}),...(draftPin.goalTargets||{})}
     }
    }
   };
@@ -219,15 +233,14 @@ function render(s){
     const goalTarget=(set.rankPin?.goalTargets||{})[b.id]?.[c.id];
     const goalValue=goalDisplay(rawValue,goalTarget,c);
     let v=goalValue!==null?goalValue:(c.field==='amount'?fmt(rawValue):rawValue);
-    const style=(set.rankPin?.streamerCells||{})[String(b.id)]?.[String(c.id)]||{};
 
     return `
      <td style="
-      background:${style.bg||c.cellBg||'#A39488'} !important;
-      color:${style.color||c.cellColor||'#fff'} !important;
+      background:${c.cellBg||'#A39488'} !important;
+      color:${c.cellColor||'#fff'} !important;
       width:${Number(c.width)||160}px !important;
       height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px;
-      text-align:${safeAlign(style.align||c.align)}
+      text-align:${safeAlign(c.align)}
      ">${H.esc(v)}</td>`;
    }).join('');
 
@@ -244,7 +257,7 @@ function render(s){
     let x=(r.cells||[])[c._sourceIndex]||{};
 
     let v=x.formula
-     ?formulaValue(x.formula,list,all)
+     ?formulaValue(x.formula,list,all,x,c,set.rankPin?.goalTargets||{})
      :(x.text||'');
 
     return `
