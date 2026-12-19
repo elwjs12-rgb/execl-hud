@@ -45,6 +45,7 @@ const initial = () => ({
   queue: [],
   current: null,
   paused: false,
+  sigLimit: { enabled: false, manwon: 1 },
   history: [],
   siteConfig: {
     name: '시그 후원',
@@ -122,6 +123,12 @@ function normalizeStreamer(s) {
   };
 }
 
+function normalizeSigLimit(value) {
+  const manwon = Number(value?.manwon);
+  return { enabled: value?.enabled === true && Number.isSafeInteger(manwon) && manwon > 0 && Number.isSafeInteger(manwon * 10000),
+    manwon: Number.isSafeInteger(manwon) && manwon > 0 && Number.isSafeInteger(manwon * 10000) ? manwon : 1 };
+}
+
 function normalizeState(raw) {
   const defaults = initial();
   const old = raw && typeof raw === 'object' ? raw : {};
@@ -147,6 +154,7 @@ function normalizeState(raw) {
     queue: Array.isArray(old.queue) ? old.queue : [],
     current: old.current || null,
     paused: !!old.paused,
+    sigLimit: normalizeSigLimit(old.sigLimit),
     history: Array.isArray(old.history) ? old.history : [],
     sigHunter: {
       count: Math.max(1, Math.min(20, Number(old.sigHunter?.count) || 10)),
@@ -809,8 +817,7 @@ app.post('/api/site/send', requireViewer, async (req, res) => {
     });
   }
   state.alerts.unshift(ev); state.alerts = state.alerts.slice(0, 100);
-  if (state.current || state.paused || nextSigPending) state.queue.push(ev);
-  else { state.current = ev; state.current.startedAt = Date.now(); }
+  deliverDonation(ev, sig);
   push();
   res.json({ ok: true, balance: user.balance, event: ev });
 });
@@ -987,6 +994,29 @@ app.use('/api', (req, res, next) =>
         error: '인증 코드가 올바르지 않습니다.'
       })
 );
+
+app.put('/api/sig-limit', (req, res) => {
+  const { enabled, manwon } = req.body || {};
+  if (typeof enabled !== 'boolean' || !Number.isSafeInteger(manwon) || manwon < 1 || !Number.isSafeInteger(manwon * 10000)) {
+    return res.status(400).json({ error: '제한 금액은 1 이상의 정수 만원 단위로 입력하세요.' });
+  }
+  state.sigLimit = { enabled, manwon };
+  push();
+  res.json({ ok: true, sigLimit: state.sigLimit });
+});
+
+// 새 시그의 송출 여부만 결정합니다. 점수와 후원 기록은 별도로 유지합니다.
+function deliverDonation(event, sig) {
+  const limit = state.sigLimit;
+  if (sig && limit?.enabled && Number(event.amount) < limit.manwon * 10000) {
+    event.sigLimitSuppressed = true;
+    state.history.unshift({ ...event, completedAt: Date.now() });
+    state.history = state.history.slice(0, 200);
+    return;
+  }
+  if (state.current || state.paused || nextSigPending) state.queue.push(event);
+  else { state.current = event; state.current.startedAt = Date.now(); }
+}
 
 // 후원자 순위 디자인 및 독립 초기화 (시그 기록과 별도 보관)
 app.put('/api/supporter-rank/config', (req, res) => {
@@ -1660,12 +1690,7 @@ app.post('/api/donation', (req, res) => {
   state.alerts.unshift(ev);
   state.alerts = state.alerts.slice(0, 100);
 
-  if (state.current || state.paused || nextSigPending) {
-    state.queue.push(ev);
-  } else {
-    state.current = ev;
-    state.current.startedAt = Date.now();
-  }
+  deliverDonation(ev, sig);
 
   push();
 
