@@ -143,7 +143,19 @@ function render(s){
      ...draftPin,
      positions:{...(liveSettings.rankPin?.positions||{}),...(draftPin.positions||{})},
      values:{...(liveSettings.rankPin?.values||{}),...(draftPin.values||{})},
-     goalTargets:{...(liveSettings.rankPin?.goalTargets||{}),...(draftPin.goalTargets||{})}
+     goalTargets:{...(liveSettings.rankPin?.goalTargets||{}),...(draftPin.goalTargets||{})},
+     streamerCells:Object.fromEntries(
+      [...new Set([
+       ...Object.keys(liveSettings.rankPin?.streamerCells||{}),
+       ...Object.keys(draftPin.streamerCells||{})
+      ])].map(streamerId=>[
+       streamerId,
+       {
+        ...(liveSettings.rankPin?.streamerCells?.[streamerId]||{}),
+        ...(draftPin.streamerCells?.[streamerId]||{})
+       }
+      ])
+     )
     }
    }
   };
@@ -233,14 +245,15 @@ function render(s){
     const goalTarget=(set.rankPin?.goalTargets||{})[b.id]?.[c.id];
     const goalValue=goalDisplay(rawValue,goalTarget,c);
     let v=goalValue!==null?goalValue:(c.field==='amount'?fmt(rawValue):rawValue);
+    const style=(set.rankPin?.streamerCells||{})[String(b.id)]?.[String(c.id)]||{};
 
     return `
      <td style="
-      background:${c.cellBg||'#A39488'} !important;
-      color:${c.cellColor||'#fff'} !important;
+      background:${style.bg||c.cellBg||'#A39488'} !important;
+      color:${style.color||c.cellColor||'#fff'} !important;
       width:${Number(c.width)||160}px !important;
       height:${Math.max(20,Math.min(300,Number(set.rowHeight)||42))}px;
-      text-align:${safeAlign(c.align)}
+      text-align:${safeAlign(style.align||c.align)} !important;
      ">${H.esc(v)}</td>`;
    }).join('');
 
