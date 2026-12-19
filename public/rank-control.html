@@ -1,59 +1,740 @@
+
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>순위표 관리</title><link rel="stylesheet" href="/base.css">
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>순위표 관리</title>
+<link rel="stylesheet" href="/base.css">
 <style>
-.panel{background:var(--panel,#171923);border:1px solid #343746;border-radius:14px;padding:18px;margin:14px 0}.stack{display:grid;gap:12px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.muted{color:#aeb3c2;font-size:13px;line-height:1.5}.item{border:1px solid #3a3e4e;border-radius:10px;padding:12px;display:grid;gap:9px}.item-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.cell-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.actions{display:flex;flex-wrap:wrap;gap:8px}.danger{background:#8d343b!important}.preview{overflow:auto;background:#080a10;border:1px solid #343746;border-radius:10px;padding:10px}.preview iframe{display:block;width:100%;height:520px;border:0;background:transparent}.pin-list{display:grid;gap:8px}.pin-row{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px;align-items:center;padding:11px 13px;border:1px solid #3a3e4e;border-radius:10px;background:#11141d}.pin-row strong{display:block}.pin-row small{color:#aeb3c2}.pin-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.grid2,.grid3{grid-template-columns:1fr}.panel{padding:12px}}
-</style></head><body><main class="app"><header class="topbar"><div class="brand"><div class="brand-mark">R</div><div><h1>순위표 관리</h1><p>행 · 열 · 셀 자유 편집</p></div></div><div class="status"><span id="status">연결 확인 중</span></div></header>
-<section class="panel"><h2>기본 설정</h2><div class="stack"><label>순위표 제목<input id="title"></label><div class="grid2"><label>표시 인원<input id="maxRows" type="number" min="1" max="100"></label><label>점수 단위<input id="unit"></label><label>시그 사이 대기 시간(초)<input id="sigGapSeconds" type="number" min="0" max="30" step="0.1"></label></div><div class="grid2"><label>전체 가로 길이(px)<input id="rankWidth" type="number" min="300" max="3000"></label><label>기본 행 높이(px)<input id="rowHeight" type="number" min="20" max="300"></label></div></div></section>
-<section class="panel" id="pinManager">
-  <h2>순위표 고정 관리</h2>
-  <p class="muted">고정한 스트리머는 지정한 줄을 우선 사용합니다. 나머지 스트리머만 아래에서 고른 기준과 방향으로 자동 정렬됩니다. 같은 값이면 이름순으로 정리됩니다. 표시 인원 밖의 줄을 지정해도 화면에서 사라지지 않도록 표시 가능한 마지막 줄 안으로 배치합니다.</p>
-  <div class="pin-tools">
-    <label>자동 정렬 기준 열<select id="pinSortColumn"></select></label>
-    <label>정렬 방향<select id="pinSortDirection"><option value="desc">높은 값이 위로</option><option value="asc">낮은 값이 위로</option></select></label>
+.panel{background:var(--panel,#171923);border:1px solid #343746;border-radius:14px;padding:18px;margin:14px 0}
+.stack{display:grid;gap:12px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.muted{color:#aeb3c2;font-size:13px;line-height:1.5}
+.item{border:1px solid #3a3e4e;border-radius:10px;padding:12px;display:grid;gap:9px}
+.item-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cell-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.danger{background:#8d343b!important}
+.preview{overflow:auto;background:#080a10;border:1px solid #343746;border-radius:10px;padding:10px}
+.preview iframe{display:block;width:100%;height:520px;border:0;background:transparent}
+.pin-list{display:grid;gap:8px}
+.pin-row{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px;align-items:center;padding:11px 13px;border:1px solid #3a3e4e;border-radius:10px;background:#11141d}
+.pin-row strong{display:block}
+.pin-row small{color:#aeb3c2}
+.pin-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hidden-item{opacity:.55;border-style:dashed!important}
+@media(max-width:600px){
+ .grid2,.grid3{grid-template-columns:1fr}
+ .panel{padding:12px}
+}
+</style>
+</head>
+<body>
+<main class="app">
+<header class="topbar">
+ <div class="brand">
+  <div class="brand-mark">R</div>
+  <div>
+   <h1>순위표 관리</h1>
+   <p>행 · 열 · 셀 자유 편집</p>
   </div>
-  <div class="actions" style="margin:10px 0"><button type="button" class="secondary" id="pinAutoSort">모두 자동 정렬</button></div>
-  <div id="pinStreamerList" class="pin-list"></div>
+ </div>
+ <div class="status"><span id="status">연결 확인 중</span></div>
+</header>
+
+<section class="panel">
+ <h2>기본 설정</h2>
+ <div class="stack">
+  <label>순위표 제목<input id="title"></label>
+  <div class="grid2">
+   <label>표시 인원<input id="maxRows" type="number" min="1" max="100"></label>
+   <label>점수 단위<input id="unit"></label>
+   <label>시그 사이 대기 시간(초)<input id="sigGapSeconds" type="number" min="0" max="30" step="0.1"></label>
+  </div>
+  <div class="grid2">
+   <label>전체 가로 길이(px)<input id="rankWidth" type="number" min="300" max="3000"></label>
+   <label>기본 행 높이(px)<input id="rowHeight" type="number" min="20" max="300"></label>
+  </div>
+ </div>
 </section>
-<section class="panel"><div class="item-head"><h2>열 편집</h2><button id="addCol">+ 열 추가</button></div><p class="muted">방송 순위표에 넣을 칸을 만들고, 이름과 색을 정하세요. 필요 없는 칸은 삭제하면 됩니다.</p><div id="columns" class="stack"></div></section>
-<section class="panel"><div class="item-head"><h2>행 편집</h2><button id="addRow">+ 사용자 행 추가</button></div><p class="muted">원하는 줄을 추가해 글자와 숫자를 직접 넣을 수 있어요. 여러 사람의 점수를 더하고 싶으면 합계 칸을 사용하세요.</p><div id="rows" class="stack"></div></section>
-<section class="panel"><h2>저장 및 실제 순위표 미리보기</h2><div class="actions"><button id="save">모든 설정 저장</button><button id="reset" class="secondary">기본 열·행으로 초기화</button></div><p class="muted">아래 화면은 방송에 띄우는 순위표와 같은 화면입니다. 저장하면 여기도 실제 모습으로 바뀝니다.</p><div class="preview"><iframe id="rankPreview" title="실제 순위표 미리보기" src="/rank.html"></iframe></div></section>
-</main><script src="/common.js"></script><script>
-const H=HUD; let state=null; let layout=null;
-const $=id=>document.getElementById(id); const esc=v=>H.esc(String(v??''));
-const defaults=()=>({columns:[{id:'rank',label:'순위',field:'rank',width:80,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#F1A83B',cellColor:'#241406'},{id:'name',label:'스트리머',field:'name',width:250,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#A39488',cellColor:'#ffffff'},{id:'amount',label:'점수',field:'amount',width:180,headerBg:'#17120d',headerColor:'#ffffff',cellBg:'#FEC665',cellColor:'#241406'}],rows:[{id:'data',type:'data'}]});
+
+<section class="panel" id="pinManager">
+ <h2>순위표 고정 관리</h2>
+ <p class="muted">고정한 스트리머는 지정한 줄을 우선 사용합니다. 나머지 스트리머만 아래에서 고른 기준과 방향으로 자동 정렬됩니다. 같은 값이면 이름순으로 정리됩니다. 표시 인원 밖의 줄을 지정해도 화면에서 사라지지 않도록 표시 가능한 마지막 줄 안으로 배치합니다.</p>
+ <div class="pin-tools">
+  <label>자동 정렬 기준 열<select id="pinSortColumn"></select></label>
+  <label>정렬 방향<select id="pinSortDirection">
+   <option value="desc">높은 값이 위로</option>
+   <option value="asc">낮은 값이 위로</option>
+  </select></label>
+ </div>
+ <div class="actions" style="margin:10px 0">
+  <button type="button" class="secondary" id="pinAutoSort">모두 자동 정렬</button>
+ </div>
+ <div id="pinStreamerList" class="pin-list"></div>
+</section>
+
+<section class="panel">
+ <div class="item-head">
+  <h2>열 편집</h2>
+  <button id="addCol">+ 열 추가</button>
+ </div>
+ <p class="muted">방송 순위표에 넣을 칸을 만들고, 이름과 색을 정하세요. 삭제하지 않고 잠시 숨겨둘 수도 있습니다.</p>
+ <div id="columns" class="stack"></div>
+</section>
+
+<section class="panel">
+ <div class="item-head">
+  <h2>행 편집</h2>
+  <button id="addRow">+ 사용자 행 추가</button>
+ </div>
+ <p class="muted">원하는 줄을 추가해 글자와 숫자를 직접 넣을 수 있어요. 숨긴 행은 삭제되지 않고 관리 패널에 보관됩니다.</p>
+ <div id="rows" class="stack"></div>
+</section>
+
+<section class="panel">
+ <h2>저장 및 실제 순위표 미리보기</h2>
+ <div class="actions">
+  <button id="save">모든 설정 저장</button>
+  <button id="reset" class="secondary">기본 열·행으로 초기화</button>
+ </div>
+ <p class="muted">아래 화면은 방송에 띄우는 순위표와 같은 화면입니다. 저장하면 여기도 실제 모습으로 바뀝니다.</p>
+ <div class="preview">
+  <iframe id="rankPreview" title="실제 순위표 미리보기" src="/rank.html"></iframe>
+ </div>
+</section>
+</main>
+
+<script src="/common.js"></script>
+<script>
+const H=HUD;
+let state=null;
+let layout=null;
+
+const $=id=>document.getElementById(id);
+const esc=v=>H.esc(String(v??''));
+
+const defaults=()=>({
+ columns:[
+  {id:'rank',label:'순위',field:'rank',width:80,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#F1A83B',cellColor:'#241406'},
+  {id:'name',label:'스트리머',field:'name',width:250,headerBg:'#17120d',headerColor:'#f5c66d',cellBg:'#A39488',cellColor:'#ffffff'},
+  {id:'amount',label:'점수',field:'amount',width:180,headerBg:'#17120d',headerColor:'#ffffff',cellBg:'#FEC665',cellColor:'#241406'}
+ ],
+ rows:[{id:'data',type:'data'}]
+});
+
 function getStreamerList(){
-  return H.rankList(state, layout, $('maxRows')?.value || state?.settings?.maxRows || 15);
+ return H.rankList(state,layout,$('maxRows')?.value||state?.settings?.maxRows||15);
 }
-function normalize(){let l=state.settings?.rankLayout;if(!l||!Array.isArray(l.columns)||!l.columns.length)l=defaults();const streamers=getStreamerList();let sawData=false;layout={columns:l.columns.map((c,i)=>({...c,id:c.id||'col'+i,label:c.label||'열 '+(i+1),field:c.field||'blank',width:Number(c.width)||160,headerBg:c.headerBg||'#17120d',headerColor:c.headerColor||'#ffffff',cellBg:c.cellBg||'#A39488',cellColor:c.cellColor||'#ffffff'})),rows:(Array.isArray(l.rows)&&l.rows.length?l.rows:[{id:'data',type:'data'}]).map(r=>{if(r.type==='data'){sawData=true;return {...r,type:'data'};}return {...r,id:r.id||crypto.randomUUID(),cells:Array.isArray(r.cells)?r.cells:[],position:Number.isFinite(Number(r.position))?Number(r.position):(sawData?streamers.length:0)};})};if(!layout.rows.some(r=>r.type==='data'))layout.rows.unshift({id:'data',type:'data'});}
-function load(){const s=state.settings||{};['title','maxRows','unit','sigGapSeconds','rankWidth','rowHeight'].forEach(k=>$(k).value=s[k]??({title:'실시간 순위표',maxRows:15,unit:'점',sigGapSeconds:1.5,rankWidth:900,rowHeight:42}[k]));}
+
+function normalize(){
+ let l=state.settings?.rankLayout;
+
+ if(!l||!Array.isArray(l.columns)||!l.columns.length){
+  l=defaults();
+ }
+
+ const streamers=getStreamerList();
+ let sawData=false;
+
+ layout={
+  columns:l.columns.map((c,i)=>({
+   ...c,
+   id:c.id||'col'+i,
+   label:c.label||'열 '+(i+1),
+   field:c.field||'blank',
+   width:Number(c.width)||160,
+   headerBg:c.headerBg||'#17120d',
+   headerColor:c.headerColor||'#ffffff',
+   cellBg:c.cellBg||'#A39488',
+   cellColor:c.cellColor||'#ffffff',
+   hidden:!!c.hidden
+  })),
+  rows:(Array.isArray(l.rows)&&l.rows.length?l.rows:[{id:'data',type:'data'}]).map(r=>{
+   if(r.type==='data'){
+    sawData=true;
+    return {...r,type:'data'};
+   }
+
+   return {
+    ...r,
+    id:r.id||crypto.randomUUID(),
+    cells:Array.isArray(r.cells)?r.cells:[],
+    hidden:!!r.hidden,
+    position:Number.isFinite(Number(r.position))
+     ?Number(r.position)
+     :(sawData?streamers.length:0)
+   };
+  })
+ };
+
+ if(!layout.rows.some(r=>r.type==='data')){
+  layout.rows.unshift({id:'data',type:'data'});
+ }
+}
+
+function load(){
+ const s=state.settings||{};
+
+ ['title','maxRows','unit','sigGapSeconds','rankWidth','rowHeight'].forEach(k=>{
+  $(k).value=s[k]??({
+   title:'실시간 순위표',
+   maxRows:15,
+   unit:'점',
+   sigGapSeconds:1.5,
+   rankWidth:900,
+   rowHeight:42
+  }[k]);
+ });
+}
+
 function drawPinManager(){
-  const cfg=state.settings?.rankPin||{},positions=cfg.positions||{};
-  const sel=$('pinSortColumn');
-  sel.innerHTML=layout.columns.map(c=>`<option value="${esc(c.id)}" ${c.id===(cfg.sortColumn||layout.columns.find(x=>x.field==='amount')?.id)?'selected':''}>${esc(c.label)}${c.field?' ('+esc(c.field)+')':''}</option>`).join('');
-  $('pinSortDirection').value=cfg.direction||'desc';
-  const nameSort=(layout.columns.find(c=>c.id===sel.value)?.field==='name');
-  [...$('pinSortDirection').options].forEach(o=>{if(nameSort){o.textContent=o.value==='desc'?'가나다순 (하 → 가)':'역가나다순 (가 → 하)';}else{o.textContent=o.value==='desc'?'높은 값이 위로':'낮은 값이 위로';}});
-  const sorted=[...(state.bjs||[])].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ko'));
-  const values=cfg.values||{};
-  $('pinStreamerList').innerHTML=sorted.length?sorted.map(b=>{const v=Number(positions[b.id])||0;const fields=layout.columns.map(c=>{if(['rank','name','amount'].includes(c.field))return '';const x=values[b.id]?.[c.id]??'';return `<label>${esc(c.label)} 값<input type="number" step="any" data-pin-value="${esc(b.id)}" data-col-id="${esc(c.id)}" value="${esc(x)}" placeholder="숫자 입력"></label>`}).join('');return `<div class="pin-row" style="grid-template-columns:minmax(0,1fr) minmax(140px,180px)"><div><strong>${esc(b.name||'이름 없음')}</strong><small>현재 점수 ${H.money(b.amount||0)}점</small><div class="grid2" style="margin-top:8px">${fields||'<small class="muted">추가 숫자 열이 없습니다.</small>'}</div></div><label>고정할 순번<select data-pin-position="${esc(b.id)}"><option value="0" ${!v?'selected':''}>자동 정렬</option>${Array.from({length:Math.max(1,Math.min((state.bjs||[]).length,Number($('maxRows').value)||15))},(_,i)=>i+1).map(i=>`<option value="${i}" ${v===i?'selected':''}>${i}번째 줄</option>`).join('')}</select></label></div>`}).join(''):'<p class="muted">순위표에 등록된 스트리머가 없습니다.</p>';
+ const cfg=state.settings?.rankPin||{};
+ const positions=cfg.positions||{};
+ const sel=$('pinSortColumn');
+
+ sel.innerHTML=layout.columns.map(c=>
+  `<option value="${esc(c.id)}" ${c.id===(cfg.sortColumn||layout.columns.find(x=>x.field==='amount')?.id)?'selected':''}>${esc(c.label)}${c.field?' ('+esc(c.field)+')':''}</option>`
+ ).join('');
+
+ $('pinSortDirection').value=cfg.direction||'desc';
+
+ const nameSort=layout.columns.find(c=>c.id===sel.value)?.field==='name';
+
+ [...$('pinSortDirection').options].forEach(o=>{
+  if(nameSort){
+   o.textContent=o.value==='desc'?'가나다순 (하 → 가)':'역가나다순 (가 → 하)';
+  }else{
+   o.textContent=o.value==='desc'?'높은 값이 위로':'낮은 값이 위로';
+  }
+ });
+
+ const sorted=[...(state.bjs||[])].sort((a,b)=>
+  String(a.name||'').localeCompare(String(b.name||''),'ko')
+ );
+
+ const values=cfg.values||{};
+
+ $('pinStreamerList').innerHTML=sorted.length
+  ?sorted.map(b=>{
+   const v=Number(positions[b.id])||0;
+
+   const fields=layout.columns.map(c=>{
+    if(['rank','name','amount'].includes(c.field))return '';
+
+    const x=values[b.id]?.[c.id]??'';
+
+    return `
+     <label>${esc(c.label)} 값
+      <input type="number" step="any"
+       data-pin-value="${esc(b.id)}"
+       data-col-id="${esc(c.id)}"
+       value="${esc(x)}"
+       placeholder="숫자 입력">
+     </label>`;
+   }).join('');
+
+   return `
+    <div class="pin-row" style="grid-template-columns:minmax(0,1fr) minmax(140px,180px)">
+     <div>
+      <strong>${esc(b.name||'이름 없음')}</strong>
+      <small>현재 점수 ${H.money(b.amount||0)}점</small>
+      <div class="grid2" style="margin-top:8px">
+       ${fields||'<small class="muted">추가 숫자 열이 없습니다.</small>'}
+      </div>
+     </div>
+     <label>고정할 순번
+      <select data-pin-position="${esc(b.id)}">
+       <option value="0" ${!v?'selected':''}>자동 정렬</option>
+       ${Array.from({
+        length:Math.max(1,Math.min((state.bjs||[]).length,Number($('maxRows').value)||15))
+       },(_,i)=>i+1).map(i=>
+        `<option value="${i}" ${v===i?'selected':''}>${i}번째 줄</option>`
+       ).join('')}
+      </select>
+     </label>
+    </div>`;
+  }).join('')
+  :'<p class="muted">순위표에 등록된 스트리머가 없습니다.</p>';
 }
-function sendPreviewDraft(){const frame=$('rankPreview');if(!frame?.contentWindow)return;const settings={...(state.settings||{}),title:$('title').value,maxRows:Math.max(1,+$('maxRows').value||15),unit:$('unit').value,rankWidth:Math.max(300,+$('rankWidth').value||900),rowHeight:Math.max(20,+$('rowHeight').value||42),rankLayout:layout,rankPin:{...(state.settings?.rankPin||{}),sortColumn:$('pinSortColumn').value,direction:$('pinSortDirection').value}};frame.contentWindow.postMessage({type:'rank-preview-draft',settings},location.origin);}
-function draw(){drawCols();drawRows();drawPinManager();sendPreviewDraft();}
-function drawCols(){$('columns').innerHTML=layout.columns.map((c,i)=>`<div class="item"><div class="item-head"><b>${i+1}. ${esc(c.label)}</b><div class="actions"><button class="secondary" data-up-col="${i}">↑</button><button class="secondary" data-down-col="${i}">↓</button><button class="danger" data-del-col="${i}">삭제</button></div></div><div class="grid2"><label>열 이름<input data-col="${i}" data-key="label" value="${esc(c.label)}"></label><label>너비(px)<input type="number" data-col="${i}" data-key="width" value="${c.width}"></label><label>데이터 연결<select data-col="${i}" data-key="field"><option value="rank" ${c.field==='rank'?'selected':''}>순위</option><option value="name" ${c.field==='name'?'selected':''}>스트리머 이름</option><option value="amount" ${c.field==='amount'?'selected':''}>점수</option><option value="blank" ${c.field==='blank'?'selected':''}>비워두기</option></select></label></div><div class="grid2"><label>헤더 배경색<input type="color" data-col="${i}" data-key="headerBg" value="${c.headerBg}"></label><label>헤더 글자색<input type="color" data-col="${i}" data-key="headerColor" value="${c.headerColor}"></label><label>기본 셀 배경색<input type="color" data-col="${i}" data-key="cellBg" value="${c.cellBg}"></label><label>기본 셀 글자색<input type="color" data-col="${i}" data-key="cellColor" value="${c.cellColor}"></label></div></div>`).join('');}
-function drawRows(){const streamers=getStreamerList(),custom=layout.rows.map((r,i)=>({...r,_i:i})).filter(r=>r.type!=='data');let html='';for(let pos=0;pos<=streamers.length;pos++){custom.filter(r=>Math.max(0,Math.min(streamers.length,Number(r.position)||0))===pos).forEach(r=>{const i=r._i;html+=`<div class="item"><div class="item-head"><b>사용자 행 · 스트리머 ${pos}명 뒤</b><div class="actions"><button class="secondary" data-up-row="${i}" ${pos<=0?'disabled':''}>↑</button><button class="secondary" data-down-row="${i}" ${pos>=streamers.length?'disabled':''}>↓</button><button class="danger" data-del-row="${i}">행 삭제</button></div></div><label>행 이름<input data-row="${i}" data-key="label" value="${esc(r.label||'사용자 행')}"></label><div class="cell-grid">${layout.columns.map((c,j)=>{const x=r.cells[j]||{};return `<div class="item"><b>${esc(c.label)}</b><label>텍스트<input data-cell="${i}" data-index="${j}" data-key="text" value="${esc(x.text||'')}"></label><label>점수를 더할 사람 (선택)<input data-cell="${i}" data-index="${j}" data-key="formula" placeholder="전체 또는 부장 도리, 주임 CK" value="${esc(x.formula==='SUM(*)'?'전체':String(x.formula||'').replace(/^SUM\((.*)\)$/i,'$1'))}"></label><label>배경색<input type="color" data-cell="${i}" data-index="${j}" data-key="bg" value="${x.bg||c.cellBg}"></label><label>글자색<input type="color" data-cell="${i}" data-index="${j}" data-key="color" value="${x.color||c.cellColor}"></label></div>`}).join('')}</div></div>`;});if(pos<streamers.length){const b=streamers[pos];html+=`<div class="item" style="opacity:.78"><div class="item-head"><b>${pos+1}. ${esc(b.name||'이름 없음')}</b><span class="muted">실시간 스트리머 행 · ${H.money(b.amount||0)}점</span></div></div>`;}}$('rows').innerHTML=html||'<p class="muted">등록된 스트리머가 없습니다. 사용자 행은 아래에 추가할 수 있어요.</p>';}
-$('columns').addEventListener('input',e=>{const i=e.target.dataset.col;if(i===undefined)return;let c=layout.columns[+i];c[e.target.dataset.key]=e.target.type==='number'?Number(e.target.value):e.target.value;if(e.target.dataset.key==='field'||e.target.dataset.key==='label'){drawPinManager();}sendPreviewDraft();});
-$('rows').addEventListener('input',e=>{if(e.target.dataset.row!==undefined){layout.rows[+e.target.dataset.row].label=e.target.value;sendPreviewDraft();return;}if(e.target.dataset.cell!==undefined){let r=layout.rows[+e.target.dataset.cell];r.cells[+e.target.dataset.index]??={};r.cells[+e.target.dataset.index][e.target.dataset.key]=e.target.dataset.key==='formula'?(e.target.value.trim()==='전체'?'SUM(*)':e.target.value.trim()?'SUM('+e.target.value.trim()+')':''):e.target.value;sendPreviewDraft();}});
-$('columns').addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;let i=+(t.dataset.upCol??t.dataset.downCol??t.dataset.delCol);if(t.dataset.delCol!==undefined){if(layout.columns.length<=1)return alert('열은 최소 1개 필요합니다.');layout.columns.splice(i,1);layout.rows.forEach(r=>{if(r.cells)r.cells.splice(i,1)});}else{let n=i+(t.dataset.upCol!==undefined?-1:1);if(n<0||n>=layout.columns.length)return;[layout.columns[i],layout.columns[n]]=[layout.columns[n],layout.columns[i]];layout.rows.forEach(r=>{if(r.cells)[r.cells[i],r.cells[n]]=[r.cells[n],r.cells[i]];});}draw();});
-$('rows').addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;let i=+(t.dataset.upRow??t.dataset.downRow??t.dataset.delRow);if(t.dataset.delRow!==undefined){layout.rows.splice(i,1);}else{const r=layout.rows[i];if(!r||r.type==='data')return;const max=getStreamerList().length;r.position=Math.max(0,Math.min(max,(Number(r.position)||0)+(t.dataset.upRow!==undefined?-1:1)));}draw();});
-$('addCol').onclick=()=>{let label=prompt('새 열 이름','새 열');if(!label)return;layout.columns.push({id:'c'+Date.now(),label,field:'blank',width:160,headerBg:'#17120d',headerColor:'#ffffff',cellBg:'#A39488',cellColor:'#ffffff'});draw();};
-$('addRow').onclick=()=>{const r={id:'r'+Date.now(),type:'custom',label:'사용자 행',position:getStreamerList().length,cells:layout.columns.map(()=>({text:'',formula:''}))};layout.rows.push(r);draw();};
-['title','maxRows','unit','rankWidth','rowHeight'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='maxRows'){drawPinManager();drawRows();}sendPreviewDraft();}));
-$('pinStreamerList').addEventListener('input',e=>{const id=e.target.dataset.pinValue,col=e.target.dataset.colId;if(!id||!col)return;state.settings=state.settings||{};state.settings.rankPin=state.settings.rankPin||{};state.settings.rankPin.values=state.settings.rankPin.values||{};state.settings.rankPin.values[id]=state.settings.rankPin.values[id]||{};state.settings.rankPin.values[id][col]=e.target.value===''?'':Number(e.target.value);drawRows();sendPreviewDraft();});
-$('pinStreamerList').addEventListener('change',e=>{const id=e.target.dataset.pinPosition;if(!id)return;state.settings=state.settings||{};state.settings.rankPin=state.settings.rankPin||{};state.settings.rankPin.positions=state.settings.rankPin.positions||{};if(Number(e.target.value)>0)state.settings.rankPin.positions[id]=Number(e.target.value);else delete state.settings.rankPin.positions[id];drawPinManager();drawRows();sendPreviewDraft();});
-$('pinSortColumn').addEventListener('change',e=>{state.settings=state.settings||{};state.settings.rankPin={...(state.settings.rankPin||{}),sortColumn:e.target.value};drawPinManager();drawRows();sendPreviewDraft();});
-$('pinSortDirection').addEventListener('change',e=>{state.settings=state.settings||{};state.settings.rankPin={...(state.settings.rankPin||{}),direction:e.target.value};drawRows();sendPreviewDraft();});
-$('pinAutoSort').onclick=()=>{state.settings=state.settings||{};state.settings.rankPin={...(state.settings.rankPin||{}),positions:{}};drawPinManager();drawRows();sendPreviewDraft();};
-$('save').onclick=async()=>{try{let settings={...(state.settings||{}),title:$('title').value,maxRows:Math.max(1,Math.min(100,+$('maxRows').value||15)),unit:$('unit').value,sigGapSeconds:Math.max(0,Math.min(30,+$('sigGapSeconds').value||0)),rankWidth:Math.max(300,Math.min(3000,+$('rankWidth').value||900)),rowHeight:Math.max(20,Math.min(300,+$('rowHeight').value||42)),rankLayout:layout,rankPin:{...(state.settings?.rankPin||{}),sortColumn:$('pinSortColumn').value,direction:$('pinSortDirection').value}};let d=await H.saveState({settings});state=d.state; $('status').textContent='저장 완료'; const k=H.askKey();$('rankPreview').src='/rank.html?preview='+Date.now()+(k?'&key='+encodeURIComponent(k):'');}catch(e){$('status').textContent=e.message;}};
-$('reset').onclick=()=>{if(!confirm('사용자 정의 열과 행을 기본 순위표로 초기화할까요?'))return;layout=defaults();draw();};
-async function init(){try{state=await H.api('/api/state');load();normalize();draw();$('status').textContent='연결됨';const k=H.askKey();$('rankPreview').src='/rank.html?preview='+Date.now()+(k?'&key='+encodeURIComponent(k):'');$('rankPreview').onload=sendPreviewDraft;}catch(e){$('status').textContent=e.message;}}init();H.connect(s=>{state=s;load();normalize();draw();});
-</script></body></html>
+
+function sendPreviewDraft(){
+ const frame=$('rankPreview');
+ if(!frame?.contentWindow)return;
+
+ const settings={
+  ...(state.settings||{}),
+  title:$('title').value,
+  maxRows:Math.max(1,+$('maxRows').value||15),
+  unit:$('unit').value,
+  rankWidth:Math.max(300,+$('rankWidth').value||900),
+  rowHeight:Math.max(20,+$('rowHeight').value||42),
+  rankLayout:layout,
+  rankPin:{
+   ...(state.settings?.rankPin||{}),
+   sortColumn:$('pinSortColumn').value,
+   direction:$('pinSortDirection').value
+  }
+ };
+
+ frame.contentWindow.postMessage({
+  type:'rank-preview-draft',
+  settings
+ },location.origin);
+}
+
+function draw(){
+ drawCols();
+ drawRows();
+ drawPinManager();
+ sendPreviewDraft();
+}
+
+function drawCols(){
+ $('columns').innerHTML=layout.columns.map((c,i)=>`
+  <div class="item ${c.hidden?'hidden-item':''}">
+   <div class="item-head">
+    <b>${i+1}. ${esc(c.label)} ${c.hidden?'(숨김)':''}</b>
+    <div class="actions">
+     <button class="secondary" data-up-col="${i}">↑</button>
+     <button class="secondary" data-down-col="${i}">↓</button>
+     <button class="secondary" data-toggle-col="${i}">${c.hidden?'다시 표시':'숨기기'}</button>
+     <button class="danger" data-del-col="${i}">삭제</button>
+    </div>
+   </div>
+
+   <div class="grid2">
+    <label>열 이름
+     <input data-col="${i}" data-key="label" value="${esc(c.label)}">
+    </label>
+    <label>너비(px)
+     <input type="number" data-col="${i}" data-key="width" value="${c.width}">
+    </label>
+    <label>데이터 연결
+     <select data-col="${i}" data-key="field">
+      <option value="rank" ${c.field==='rank'?'selected':''}>순위</option>
+      <option value="name" ${c.field==='name'?'selected':''}>스트리머 이름</option>
+      <option value="amount" ${c.field==='amount'?'selected':''}>점수</option>
+      <option value="blank" ${c.field==='blank'?'selected':''}>비워두기</option>
+     </select>
+    </label>
+   </div>
+
+   <div class="grid2">
+    <label>헤더 배경색
+     <input type="color" data-col="${i}" data-key="headerBg" value="${c.headerBg}">
+    </label>
+    <label>헤더 글자색
+     <input type="color" data-col="${i}" data-key="headerColor" value="${c.headerColor}">
+    </label>
+    <label>기본 셀 배경색
+     <input type="color" data-col="${i}" data-key="cellBg" value="${c.cellBg}">
+    </label>
+    <label>기본 셀 글자색
+     <input type="color" data-col="${i}" data-key="cellColor" value="${c.cellColor}">
+    </label>
+   </div>
+  </div>
+ `).join('');
+}
+
+function drawRows(){
+ const streamers=getStreamerList();
+ const custom=layout.rows.map((r,i)=>({...r,_i:i})).filter(r=>r.type!=='data');
+ let html='';
+
+ for(let pos=0;pos<=streamers.length;pos++){
+  custom.filter(r=>
+   Math.max(0,Math.min(streamers.length,Number(r.position)||0))===pos
+  ).forEach(r=>{
+   const i=r._i;
+
+   html+=`
+    <div class="item ${r.hidden?'hidden-item':''}">
+     <div class="item-head">
+      <b>사용자 행 · 스트리머 ${pos}명 뒤 ${r.hidden?'(숨김)':''}</b>
+      <div class="actions">
+       <button class="secondary" data-up-row="${i}" ${pos<=0?'disabled':''}>↑</button>
+       <button class="secondary" data-down-row="${i}" ${pos>=streamers.length?'disabled':''}>↓</button>
+       <button class="secondary" data-toggle-row="${i}">${r.hidden?'다시 표시':'숨기기'}</button>
+       <button class="danger" data-del-row="${i}">행 삭제</button>
+      </div>
+     </div>
+
+     <label>행 이름
+      <input data-row="${i}" data-key="label" value="${esc(r.label||'사용자 행')}">
+     </label>
+
+     <div class="cell-grid">
+      ${layout.columns.map((c,j)=>{
+       const x=r.cells[j]||{};
+
+       return `
+        <div class="item">
+         <b>${esc(c.label)} ${c.hidden?'(숨김 열)':''}</b>
+
+         <label>텍스트
+          <input data-cell="${i}" data-index="${j}" data-key="text" value="${esc(x.text||'')}">
+         </label>
+
+         <label>점수를 더할 사람 (선택)
+          <input data-cell="${i}" data-index="${j}" data-key="formula"
+           placeholder="전체 또는 부장 도리, 주임 CK"
+           value="${esc(x.formula==='SUM(*)'?'전체':String(x.formula||'').replace(/^SUM\((.*)\)$/i,'$1'))}">
+         </label>
+
+         <label>배경색
+          <input type="color" data-cell="${i}" data-index="${j}" data-key="bg" value="${x.bg||c.cellBg}">
+         </label>
+
+         <label>글자색
+          <input type="color" data-cell="${i}" data-index="${j}" data-key="color" value="${x.color||c.cellColor}">
+         </label>
+        </div>`;
+      }).join('')}
+     </div>
+    </div>`;
+  });
+
+  if(pos<streamers.length){
+   const b=streamers[pos];
+
+   html+=`
+    <div class="item" style="opacity:.78">
+     <div class="item-head">
+      <b>${pos+1}. ${esc(b.name||'이름 없음')}</b>
+      <span class="muted">실시간 스트리머 행 · ${H.money(b.amount||0)}점</span>
+     </div>
+    </div>`;
+  }
+ }
+
+ $('rows').innerHTML=html||'<p class="muted">등록된 스트리머가 없습니다. 사용자 행은 아래에 추가할 수 있어요.</p>';
+}
+
+$('columns').addEventListener('input',e=>{
+ const i=e.target.dataset.col;
+ if(i===undefined)return;
+
+ let c=layout.columns[+i];
+
+ c[e.target.dataset.key]=e.target.type==='number'
+  ?Number(e.target.value)
+  :e.target.value;
+
+ if(e.target.dataset.key==='field'||e.target.dataset.key==='label'){
+  drawPinManager();
+ }
+
+ sendPreviewDraft();
+});
+
+$('rows').addEventListener('input',e=>{
+ if(e.target.dataset.row!==undefined){
+  layout.rows[+e.target.dataset.row].label=e.target.value;
+  sendPreviewDraft();
+  return;
+ }
+
+ if(e.target.dataset.cell!==undefined){
+  let r=layout.rows[+e.target.dataset.cell];
+
+  r.cells[+e.target.dataset.index]??={};
+
+  r.cells[+e.target.dataset.index][e.target.dataset.key]=
+   e.target.dataset.key==='formula'
+    ?(e.target.value.trim()==='전체'
+      ?'SUM(*)'
+      :e.target.value.trim()
+       ?'SUM('+e.target.value.trim()+')'
+       :'')
+    :e.target.value;
+
+  sendPreviewDraft();
+ }
+});
+
+$('columns').addEventListener('click',e=>{
+ let t=e.target.closest('button');
+ if(!t)return;
+
+ const i=+(t.dataset.upCol??t.dataset.downCol??t.dataset.delCol??t.dataset.toggleCol);
+
+ if(t.dataset.toggleCol!==undefined){
+  const c=layout.columns[i];
+  if(!c)return;
+
+  if(!c.hidden&&layout.columns.filter(x=>!x.hidden).length<=1){
+   return alert('최소 1개의 열은 표시해야 합니다.');
+  }
+
+  c.hidden=!c.hidden;
+  draw();
+  return;
+ }
+
+ if(t.dataset.delCol!==undefined){
+  if(layout.columns.length<=1){
+   return alert('열은 최소 1개 필요합니다.');
+  }
+
+  if(!layout.columns[i].hidden&&layout.columns.filter(x=>!x.hidden).length<=1){
+   return alert('표시 중인 열이 최소 1개는 있어야 합니다.');
+  }
+
+  if(!confirm('이 열을 삭제할까요? 삭제한 열의 데이터도 함께 삭제됩니다.')){
+   return;
+  }
+
+  layout.columns.splice(i,1);
+
+  layout.rows.forEach(r=>{
+   if(r.cells)r.cells.splice(i,1);
+  });
+ }else{
+  let n=i+(t.dataset.upCol!==undefined?-1:1);
+
+  if(n<0||n>=layout.columns.length)return;
+
+  [layout.columns[i],layout.columns[n]]=
+   [layout.columns[n],layout.columns[i]];
+
+  layout.rows.forEach(r=>{
+   if(r.cells){
+    [r.cells[i],r.cells[n]]=[r.cells[n],r.cells[i]];
+   }
+  });
+ }
+
+ draw();
+});
+
+$('rows').addEventListener('click',e=>{
+ let t=e.target.closest('button');
+ if(!t)return;
+
+ const i=+(t.dataset.upRow??t.dataset.downRow??t.dataset.delRow??t.dataset.toggleRow);
+ const r=layout.rows[i];
+
+ if(!r)return;
+
+ if(t.dataset.toggleRow!==undefined){
+  r.hidden=!r.hidden;
+  draw();
+  return;
+ }
+
+ if(t.dataset.delRow!==undefined){
+  if(!confirm('이 사용자 행을 삭제할까요?')){
+   return;
+  }
+
+  layout.rows.splice(i,1);
+ }else{
+  if(r.type==='data')return;
+
+  const max=getStreamerList().length;
+
+  r.position=Math.max(
+   0,
+   Math.min(
+    max,
+    (Number(r.position)||0)+(t.dataset.upRow!==undefined?-1:1)
+   )
+  );
+ }
+
+ draw();
+});
+
+$('addCol').onclick=()=>{
+ let label=prompt('새 열 이름','새 열');
+ if(!label)return;
+
+ layout.columns.push({
+  id:'c'+Date.now(),
+  label,
+  field:'blank',
+  width:160,
+  headerBg:'#17120d',
+  headerColor:'#ffffff',
+  cellBg:'#A39488',
+  cellColor:'#ffffff',
+  hidden:false
+ });
+
+ draw();
+};
+
+$('addRow').onclick=()=>{
+ const r={
+  id:'r'+Date.now(),
+  type:'custom',
+  label:'사용자 행',
+  position:getStreamerList().length,
+  hidden:false,
+  cells:layout.columns.map(()=>({text:'',formula:''}))
+ };
+
+ layout.rows.push(r);
+ draw();
+};
+
+['title','maxRows','unit','rankWidth','rowHeight'].forEach(id=>{
+ $(id).addEventListener('input',()=>{
+  if(id==='maxRows'){
+   drawPinManager();
+   drawRows();
+  }
+
+  sendPreviewDraft();
+ });
+});
+
+$('pinStreamerList').addEventListener('input',e=>{
+ const id=e.target.dataset.pinValue;
+ const col=e.target.dataset.colId;
+
+ if(!id||!col)return;
+
+ state.settings=state.settings||{};
+ state.settings.rankPin=state.settings.rankPin||{};
+ state.settings.rankPin.values=state.settings.rankPin.values||{};
+ state.settings.rankPin.values[id]=state.settings.rankPin.values[id]||{};
+
+ state.settings.rankPin.values[id][col]=
+  e.target.value===''?'':Number(e.target.value);
+
+ drawRows();
+ sendPreviewDraft();
+});
+
+$('pinStreamerList').addEventListener('change',e=>{
+ const id=e.target.dataset.pinPosition;
+ if(!id)return;
+
+ state.settings=state.settings||{};
+ state.settings.rankPin=state.settings.rankPin||{};
+ state.settings.rankPin.positions=state.settings.rankPin.positions||{};
+
+ if(Number(e.target.value)>0){
+  state.settings.rankPin.positions[id]=Number(e.target.value);
+ }else{
+  delete state.settings.rankPin.positions[id];
+ }
+
+ drawPinManager();
+ drawRows();
+ sendPreviewDraft();
+});
+
+$('pinSortColumn').addEventListener('change',e=>{
+ state.settings=state.settings||{};
+ state.settings.rankPin={
+  ...(state.settings.rankPin||{}),
+  sortColumn:e.target.value
+ };
+
+ drawPinManager();
+ drawRows();
+ sendPreviewDraft();
+});
+
+$('pinSortDirection').addEventListener('change',e=>{
+ state.settings=state.settings||{};
+ state.settings.rankPin={
+  ...(state.settings.rankPin||{}),
+  direction:e.target.value
+ };
+
+ drawRows();
+ sendPreviewDraft();
+});
+
+$('pinAutoSort').onclick=()=>{
+ state.settings=state.settings||{};
+ state.settings.rankPin={
+  ...(state.settings.rankPin||{}),
+  positions:{}
+ };
+
+ drawPinManager();
+ drawRows();
+ sendPreviewDraft();
+};
+
+$('save').onclick=async()=>{
+ try{
+  let settings={
+   ...(state.settings||{}),
+   title:$('title').value,
+   maxRows:Math.max(1,Math.min(100,+$('maxRows').value||15)),
+   unit:$('unit').value,
+   sigGapSeconds:Math.max(0,Math.min(30,+$('sigGapSeconds').value||0)),
+   rankWidth:Math.max(300,Math.min(3000,+$('rankWidth').value||900)),
+   rowHeight:Math.max(20,Math.min(300,+$('rowHeight').value||42)),
+   rankLayout:layout,
+   rankPin:{
+    ...(state.settings?.rankPin||{}),
+    sortColumn:$('pinSortColumn').value,
+    direction:$('pinSortDirection').value
+   }
+  };
+
+  let d=await H.saveState({settings});
+
+  state=d.state;
+
+  $('status').textContent='저장 완료';
+
+  const k=H.askKey();
+
+  $('rankPreview').src='/rank.html?preview='+Date.now()+(k?'&key='+encodeURIComponent(k):'');
+
+ }catch(e){
+  $('status').textContent=e.message;
+ }
+};
+
+$('reset').onclick=()=>{
+ if(!confirm('사용자 정의 열과 행을 기본 순위표로 초기화할까요?')){
+  return;
+ }
+
+ layout=defaults();
+ draw();
+};
+
+async function init(){
+ try{
+  state=await H.api('/api/state');
+  load();
+  normalize();
+  draw();
+
+  $('status').textContent='연결됨';
+
+  const k=H.askKey();
+
+  $('rankPreview').src='/rank.html?preview='+Date.now()+(k?'&key='+encodeURIComponent(k):'');
+
+  $('rankPreview').onload=sendPreviewDraft;
+
+ }catch(e){
+  $('status').textContent=e.message;
+ }
+}
+
+init();
+
+H.connect(s=>{
+ state=s;
+ load();
+ normalize();
+ draw();
+});
+</script>
+</body>
+</html>
