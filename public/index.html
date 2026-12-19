@@ -148,6 +148,7 @@ body.embedded-mode #embeddedView { width:100%; }
 <nav class="tabs" id="mainTabs">
   <a class="active" href="#admin" data-view="admin">메인관리</a>
   <a href="#remote" data-view="remote">현황관리</a>
+  <a href="#rank-control" data-view="rank-control">순위표 관리</a>
   <a href="#sig-hunter-control" data-view="sig-hunter-control">시그헌터 관리</a>
   <a href="#supporter-rank-control" data-view="supporter-rank-control">후원순위 관리</a>
   <a href="/site-admin.html" target="_blank" rel="noopener">사이트 관리</a>
@@ -242,71 +243,6 @@ body.embedded-mode #embeddedView { width:100%; }
         <tr><td colspan="4" class="empty">불러오는 중...</td></tr>
       </tbody>
     </table>
-  </div>
-</div>
-
-<!-- 순위표 및 시그텀 조정 -->
-<div class="panel full">
-  <div class="panel-head">
-    <h2>순위표 및 시그텀 조정</h2>
-  </div>
-
-  <div class="stack">
-    <label>
-      순위표 제목
-      <input id="title" value="실시간 순위표">
-    </label>
-
-    <div class="field-grid">
-      <label>
-        표시 인원
-        <input id="maxRows" type="number" min="1" max="100" value="15">
-      </label>
-
-      <label>
-        점수 단위
-        <input id="unit" value="점" maxlength="8">
-      </label>
-
-      <label>
-        시그 사이 대기 시간 (초)
-        <input id="sigGapSeconds" type="number" min="0" max="30" step="0.1" value="1.5">
-      </label>
-    </div>
-
-    <label>
-      정렬 방식
-      <select id="sortMode">
-        <option value="amount">점수 높은 순 자동 정렬</option>
-        <option value="manual">수동 순서</option>
-      </select>
-    </label>
-
-    <div class="field-grid">
-      <label>
-        순위표 전체 가로 길이 (px)
-        <input id="rankWidth" type="number" min="300" max="2000" step="10" value="900">
-      </label>
-      <label>
-        순위 칸 너비 (px)
-        <input id="rankNumberWidth" type="number" min="30" max="1000" step="5" value="90">
-      </label>
-      <label>
-        스트리머 칸 너비 (px)
-        <input id="rankNameWidth" type="number" min="50" max="1500" step="5" value="500">
-      </label>
-      <label>
-        점수 칸 너비 (px)
-        <input id="rankScoreWidth" type="number" min="50" max="1000" step="5" value="220">
-      </label>
-    </div>
-
-    <button id="saveSettings">순위표 설정 저장</button>
-
-    <p class="hint">
-      상단·하단 고정 스트리머는 점수와 관계없이 지정한 위치에 표시됩니다.
-      일반 스트리머는 자동 점수순 또는 수동 순서를 따릅니다.
-    </p>
   </div>
 </div>
 
@@ -1184,33 +1120,6 @@ H.$("#presetDelete").onclick=async()=>{
   }
 };
 
-/* 순위표 설정 */
-H.$("#saveSettings").onclick=async()=>{
-  const limit=(id,min,max,def)=>
-    Math.max(min,Math.min(max,Number(val(id))||def));
-
-  const settings={
-    ...(state.settings||{}),
-    title:val("title"),
-    maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),
-    unit:val("unit"),
-    sortMode:val("sortMode"),
-    sigGapSeconds:Math.max(0,Math.min(30,Number(val("sigGapSeconds"))||0)),
-    rankWidth:limit("rankWidth",300,2000,900),
-    rankNumberWidth:limit("rankNumberWidth",30,1000,90),
-    rankNameWidth:limit("rankNameWidth",50,1500,500),
-    rankScoreWidth:limit("rankScoreWidth",50,1000,220)
-  };
-
-  try{
-    const d=await H.saveState({settings});
-    refresh(d.state);
-    H.toast("순위표 설정 저장 완료");
-  }catch(e){
-    H.toast(e.message,true);
-  }
-};
-
 /* 시그 이미지 미리보기 */
 H.$("#sigFile").onchange=async e=>{
   const f=e.target.files[0];
@@ -1327,6 +1236,7 @@ H.$("#sigList").onclick=async e=>{
 
   const pages={
     remote:'/remote.html',
+    'rank-control':'/rank-control.html',
     'sig-hunter-control':'/sig-hunter-control.html',
     'supporter-rank-control':'/supporter-rank-control.html'
   };
