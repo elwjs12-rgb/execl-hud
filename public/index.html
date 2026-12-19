@@ -282,6 +282,25 @@ body.embedded-mode #embeddedView { width:100%; }
       </select>
     </label>
 
+    <div class="field-grid">
+      <label>
+        순위표 전체 가로 길이 (px)
+        <input id="rankWidth" type="number" min="300" max="2000" step="10" value="900">
+      </label>
+      <label>
+        순위 칸 너비 (px)
+        <input id="rankNumberWidth" type="number" min="30" max="1000" step="5" value="90">
+      </label>
+      <label>
+        스트리머 칸 너비 (px)
+        <input id="rankNameWidth" type="number" min="50" max="1500" step="5" value="500">
+      </label>
+      <label>
+        점수 칸 너비 (px)
+        <input id="rankScoreWidth" type="number" min="50" max="1000" step="5" value="220">
+      </label>
+    </div>
+
     <button id="saveSettings">순위표 설정 저장</button>
 
     <p class="hint">
@@ -687,11 +706,21 @@ function drawSigs(){
 /* 설정 */
 function loadSettings(){
   const s=state.settings||{};
+  const defaults={
+    title:"실시간 순위표",
+    maxRows:15,
+    unit:"점",
+    sortMode:"amount",
+    sigGapSeconds:1.5,
+    rankWidth:900,
+    rankNumberWidth:90,
+    rankNameWidth:500,
+    rankScoreWidth:220
+  };
 
-  ["title","maxRows","unit","sortMode","sigGapSeconds"].forEach(k=>{
-    if(s[k]!==undefined&&H.$("#"+k)){
-      H.$("#"+k).value=s[k];
-    }
+  Object.keys(defaults).forEach(k=>{
+    const el=H.$("#"+k);
+    if(el) el.value=s[k]!==undefined?s[k]:defaults[k];
   });
 
   applyLogo();
@@ -1157,13 +1186,20 @@ H.$("#presetDelete").onclick=async()=>{
 
 /* 순위표 설정 */
 H.$("#saveSettings").onclick=async()=>{
+  const limit=(id,min,max,def)=>
+    Math.max(min,Math.min(max,Number(val(id))||def));
+
   const settings={
     ...(state.settings||{}),
     title:val("title"),
     maxRows:Math.max(1,Math.min(100,Number(val("maxRows"))||15)),
     unit:val("unit"),
     sortMode:val("sortMode"),
-    sigGapSeconds:Math.max(0,Math.min(30,Number(val("sigGapSeconds"))||0))
+    sigGapSeconds:Math.max(0,Math.min(30,Number(val("sigGapSeconds"))||0)),
+    rankWidth:limit("rankWidth",300,2000,900),
+    rankNumberWidth:limit("rankNumberWidth",30,1000,90),
+    rankNameWidth:limit("rankNameWidth",50,1500,500),
+    rankScoreWidth:limit("rankScoreWidth",50,1000,220)
   };
 
   try{
