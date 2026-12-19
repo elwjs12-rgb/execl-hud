@@ -45,8 +45,7 @@
 const H=HUD;
 
 let previous=new Map();
-const scorePopStarted=new Map();
-const scorePopDuration=420;
+const scoreAnimations=new WeakMap();
 let first=true;
 let latestState=null;
 let previewDraft=null;
@@ -308,7 +307,33 @@ function render(s){
    </tr>`;
  }
 
- H.$('#rankRows').innerHTML=body;
+ // 같은 스트리머의 행과 셀은 재사용합니다. 점수 변경 때 표를 다시 만들지 않습니다.
+ const tbody=H.$('#rankRows');
+ const incoming=document.createElement('tbody');
+ incoming.innerHTML=body;
+ const existing=new Map([...tbody.querySelectorAll('tr[data-id]')].map(row=>[row.dataset.id,row]));
+ const syncAttributes=(node,source)=>{
+  for(const attr of [...node.attributes])if(!source.hasAttribute(attr.name))node.removeAttribute(attr.name);
+  for(const attr of source.attributes)if(node.getAttribute(attr.name)!==attr.value)node.setAttribute(attr.name,attr.value);
+ };
+ let position=0;
+ for(const next of [...incoming.children]){
+  let row=next.dataset.id?existing.get(next.dataset.id):null;
+  if(row && row.cells.length===next.cells.length){
+   syncAttributes(row,next);
+   for(let i=0;i<row.cells.length;i++){
+    const cell=row.cells[i], fresh=next.cells[i];
+    syncAttributes(cell,fresh);
+    const score=cell.querySelector('.score-value'), newScore=fresh.querySelector('.score-value');
+    if(score&&newScore){
+     if(score.textContent!==newScore.textContent)score.textContent=newScore.textContent;
+    }else if(cell.innerHTML!==fresh.innerHTML)cell.innerHTML=fresh.innerHTML;
+   }
+  }else row=next;
+  if(tbody.children[position]!==row)tbody.insertBefore(row,tbody.children[position]||null);
+  position++;
+ }
+ while(tbody.children.length>position)tbody.lastElementChild.remove();
 
  if(!first){
   for(const row of H.$('#rankRows').querySelectorAll('tr[data-id]')){
@@ -316,15 +341,19 @@ function render(s){
    let prev=previous.get(row.dataset.id);
 
    if(b&&prev!==undefined&&Number(prev)!==Number(b.amount)){
-    scorePopStarted.set(row.dataset.id,performance.now());
+    const target=row.querySelector('.score-value');
+    if(target){
+     scoreAnimations.get(target)?.cancel();
+     const animation=target.animate([
+      {transform:'translateY(0) scale(1)',offset:0},
+      {transform:'translateY(-3px) scale(1.12)',offset:.28},
+      {transform:'translateY(0) scale(.98)',offset:.58},
+      {transform:'translateY(-1px) scale(1.025)',offset:.78},
+      {transform:'translateY(0) scale(1)',offset:1}
+     ],{duration:420,easing:'ease-out'});
+     scoreAnimations.set(target,animation);
+    }
    }
-   const started=scorePopStarted.get(row.dataset.id);
-   const elapsed=started===undefined?scorePopDuration:performance.now()-started;
-   const target=row.querySelector('.score-value');
-   if(target&&elapsed<scorePopDuration){
-    target.style.setProperty('--score-pop-delay',(-elapsed)+'ms');
-    target.classList.add('score-value-pop');
-   }else scorePopStarted.delete(row.dataset.id);
   }
  }
 

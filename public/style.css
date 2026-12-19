@@ -41,14 +41,6 @@ body.display{padding:0;margin:0;background:transparent;overflow:hidden}
 .rank-table tbody tr td{background-image:none!important}
 .rank-table tbody tr.rank-group-end td{border-bottom:2px solid #17120d!important}
 .rank-table .score-value{display:inline-block;transform-origin:center bottom}
-.rank-table .score-value-pop{animation:scoreValuePop 420ms ease-out;animation-delay:var(--score-pop-delay,0ms)}
-@keyframes scoreValuePop{
- 0%{transform:translateY(0) scale(1)}
- 28%{transform:translateY(-3px) scale(1.12)}
- 58%{transform:translateY(0) scale(.98)}
- 78%{transform:translateY(-1px) scale(1.025)}
- 100%{transform:translateY(0) scale(1)}
-}
 
 /* 일반 행 구분선 */
 .rank-table tbody tr td {
