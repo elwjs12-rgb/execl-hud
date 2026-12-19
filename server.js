@@ -45,7 +45,7 @@ const initial = () => ({
   queue: [],
   current: null,
   paused: false,
-  sigLimit: { enabled: false, manwon: 1, declaredAt: null },
+  sigLimit: { enabled: false, manwon: 1, declaredAt: null, declarationId: null },
   sigLimitPending: [],
   history: [],
   siteConfig: {
@@ -128,7 +128,8 @@ function normalizeSigLimit(value) {
   const manwon = Number(value?.manwon);
   return { enabled: value?.enabled === true && Number.isSafeInteger(manwon) && manwon > 0 && Number.isSafeInteger(manwon * 10000),
     manwon: Number.isSafeInteger(manwon) && manwon > 0 && Number.isSafeInteger(manwon * 10000) ? manwon : 1,
-    declaredAt: Number.isSafeInteger(value?.declaredAt) && value.declaredAt > 0 ? value.declaredAt : null };
+    declaredAt: Number.isSafeInteger(value?.declaredAt) && value.declaredAt > 0 ? value.declaredAt : null,
+    declarationId: typeof value?.declarationId === 'string' ? value.declarationId : null };
 }
 
 function normalizeState(raw) {
@@ -1004,7 +1005,18 @@ app.put('/api/sig-limit', (req, res) => {
   if (typeof enabled !== 'boolean' || !Number.isSafeInteger(manwon) || manwon < 1 || !Number.isSafeInteger(manwon * 10000)) {
     return res.status(400).json({ error: '제한 금액은 1 이상의 정수 만원 단위로 입력하세요.' });
   }
-  state.sigLimit = { enabled, manwon, declaredAt: enabled ? Date.now() : state.sigLimit.declaredAt };
+  if (enabled) {
+    // 새 선언은 이전 보류함을 종료합니다. 기록은 지난 시그에 보존합니다.
+    for (const pending of state.sigLimitPending) {
+      const record = state.history.find(x => x.id === pending.id);
+      if (record) record.sigLimitArchived = true;
+      else state.history.unshift({ ...pending, sigLimitArchived: true, completedAt: Date.now() });
+    }
+    state.history = state.history.slice(0, 200);
+    state.sigLimitPending = [];
+  }
+  state.sigLimit = { enabled, manwon, declaredAt: enabled ? Date.now() : state.sigLimit.declaredAt,
+    declarationId: enabled ? id() : state.sigLimit.declarationId };
   push();
   res.json({ ok: true, sigLimit: state.sigLimit });
 });
@@ -1014,6 +1026,8 @@ function deliverDonation(event, sig) {
   const limit = state.sigLimit;
   if (sig && limit?.enabled && Number(event.amount) <= limit.manwon * 10000) {
     event.sigLimitAfterDeclaration = true;
+    event.sigLimitDeclarationId = limit.declarationId;
+    event.sigLimitDeclaredAt = limit.declaredAt;
   }
   if (sig && limit?.enabled && Number(event.amount) < limit.manwon * 10000) {
     event.sigLimitSuppressed = true;
