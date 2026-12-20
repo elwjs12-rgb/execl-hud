@@ -90,6 +90,19 @@ body{display:block}
 .lead-label{font-size:28px}
 .lead{font-size:92px}
 .empty{font-size:24px}
+
+.scorebar{
+ isolation:isolate;
+ background:linear-gradient(180deg,#477fff 0%,#2352d0 60%,#183994 100%);
+}
+.scorebar:before{
+ content:"";position:absolute;inset:0 auto 0 0;width:var(--red-share,50%);
+ background:linear-gradient(180deg,#e53b51 0%,#b80e2c 60%,#890b24 100%);
+ transition:width .45s ease;z-index:0;pointer-events:none;
+}
+.scorebar:after{left:var(--red-share,50%);transition:left .45s ease;z-index:2}
+.scorebar .side-total,.scorebar .side-total.blue{position:relative;z-index:1;background:transparent;box-shadow:none}
+.team.trailing .member-name{color:#b6becb;text-shadow:0 1px 2px #000b}
 </style>
 </head>
 <body>
@@ -170,6 +183,11 @@ function draw(s){
  );
  const scoreA=sum(teamA),scoreB=sum(teamB);
  const diff=Math.abs(scoreA-scoreB);
+ const combined=scoreA+scoreB;
+ const redShare=combined>0&&Number.isFinite(combined)?100*scoreA/combined:50;
+ $('stage').style.setProperty('--red-share',redShare+'%');
+ document.querySelector('.team.red').classList.toggle('trailing',scoreA<scoreB);
+ document.querySelector('.team.blue').classList.toggle('trailing',scoreB<scoreA);
 
  $('stage').classList.toggle('off',cfg.enabled!==true);
  $('teamAName').textContent=String(cfg.teamA?.name||'RED TEAM');
